@@ -279,9 +279,10 @@ install_missing() {
   heading "Installation"
   for id in $MISSING; do
     printf '  %sinstalling%s %s\n' "$YELLOW" "$RESET" "$(requirement_title "$id")"
-    if os_install "$id"; then
-      record_installed "$id"
-    else
+    # The record comes first, so that the option --uninstall also removes
+    # what an interrupted installation left behind.
+    record_installed "$id"
+    if ! os_install "$id"; then
       note "  the installation of $id reported a failure"
     fi
   done
@@ -475,9 +476,8 @@ prepare_provider() {
     exit 2
   fi
   printf '  %sinstalling%s %s\n' "$YELLOW" "$RESET" "$(vm_title)"
-  if os_install "$VM_PROVIDER"; then
-    record_installed "$VM_PROVIDER"
-  else
+  record_installed "$VM_PROVIDER"
+  if ! os_install "$VM_PROVIDER"; then
     note "  the installation of $VM_PROVIDER reported a failure"
   fi
   reason=$(vm_provider_check) || vm_failure "The provider '$VM_PROVIDER' is still not ready. $reason"
