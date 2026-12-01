@@ -28,14 +28,14 @@ begin() {
   for u in $UTILITIES; do ln -s "$(command -v "$u")" "$UTILS/$u"; done
   . "$TESTS/stubs.sh"
   for id in $2; do mock_stub "$id"; done
-  OS_NAME=mock; INPUT=; ARGS=
+  OS_NAME=mock; OS_SCRIPTS=$TESTS/os; INPUT=; ARGS=
 }
 
 # Runs install.sh. The arguments are further variables of the environment.
 run() {
   # shellcheck disable=SC2086
   printf '%s' "$INPUT" | env -i PATH="$MOCK_BIN:$UTILS" HOME="$W/home" TMPDIR="$W/tmp" \
-    INSTALL_OS="$OS_NAME" INSTALL_OS_DIR="$TESTS/os" MOCK_TESTS="$TESTS" \
+    INSTALL_OS="$OS_NAME" INSTALL_OS_DIR="$OS_SCRIPTS" MOCK_TESTS="$TESTS" \
     MOCK_BIN="$MOCK_BIN" MOCK_STATE="$MOCK_STATE" "$@" \
     sh "$ROOT/install.sh" $ARGS > "$W/out" 2>&1
   CODE=$?
@@ -203,6 +203,13 @@ ARGS=--frobnicate
 run
 expect_code 64
 expect_calls lake.calls ""
+
+# The cases of the subscripts of the real systems. A file cases_<name>.sh sets
+# OS_NAME to its system and OS_SCRIPTS to "$ROOT/install/os" after each begin.
+for cases in "$TESTS"/cases_*.sh; do
+  # shellcheck disable=SC1090
+  [ -f "$cases" ] && . "$cases"
+done
 
 if [ "$FAILURES" -eq 0 ]; then
   echo "install tests: $CASES cases passed"
