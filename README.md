@@ -27,146 +27,54 @@ The repository is `basic-adversarial-agentic-framework`, the Lake package is
 
 **The package works on macOS only.** Linux and Windows are work in progress.
 
-The package needs the tools of `lean-aibackend`, which its README lists.
-
-| Tool | Requirement |
-| --- | --- |
-| `elan` | Installs the Lean version of `lean-toolchain`, and `lean` for the scenarios |
-| A C compiler, as `cc` | Builds the C shim of `lean-aibackend` |
-| libcurl | Version 7.85.0 or later, with TLS support, its headers and `curl-config` |
-| `python3` with the `ssl` module, and `openssl` | Run the scenarios |
-
-The command `curl-config --version` prints the version of libcurl. Ubuntu
-22.04 ships libcurl 7.81.0, so `lake test` stops at the libcurl check there.
-On macOS the Command Line Tools for Xcode provide every tool but `elan`.
-
 ```
 git clone https://github.com/Beneficial-AI-Foundation/basic-adversarial-agentic-framework.git
 cd basic-adversarial-agentic-framework
-lake test
+sh install.sh
 ```
 
-The command `lake test` fetches `lean-aibackend`, builds the package and runs
-the scenarios with simulated assistants. It needs no API key and no Claude
-CLI.
+The script checks the tools that the package needs. It offers to install the
+missing ones, then builds the package and runs its tests. The tests use
+simulated assistants, so they need no AI.
 
-### The install script
+The file [install/README.md](install/README.md) holds the details. They are
+the tools, the options of the script, the removal of the installed tools and
+the tests of the script inside a virtual machine.
 
-The script `install.sh` checks the environment, builds the package and runs
-the tests.
+## Get started with the book
 
-```
-sh install.sh            # check, offer to install, build, test
-sh install.sh --check    # check only, also as `lake run check`
-sh install.sh --yes      # install the missing tools without a question
-```
+The directory `book` is the showcase of the package. It holds 18 propositions
+of Hall and Knight, "Higher Algebra", with the results of the agents for 17
+of them.
 
-The script has four phases.
+**Read a result.** Art. 40 is the sum of an arithmetical progression.
 
-1. It checks the requirements of the table above, and `git`, with which Lake
-   fetches `lean-aibackend`.
-2. With unmet requirements it prints the plan for each one and asks whether
-   to install the tools. Any answer but `y` cancels.
-3. It builds `prove` and `scenarios`. A failed build ends with a report that
-   holds the first errors, a diagnosis and a course of action.
-4. After a successful build it runs `lake test`.
-
-The requirements are the same on every operating system. The installation of
-a tool differs, so each system has a subscript `install/os/<name>.sh`. The
-file `install/os/template.sh` states the functions of a subscript. A system
-with a subscript has notes in `install/os/<name>.md`. On a system without a
-subscript the script checks, builds and tests, but it installs nothing.
-
-The tests of the script have two parts, which every run executes.
-
-1. The tests of the universal part are 45 cases. They hold no detail of a
-   real system, so they use mocks on every host, with a tool, an
-   installation, a build or a provider that fails on request.
-2. The tests of a system are five cases. A new system lacks tools. A
-   cancelled run installs nothing. The script installs, builds and tests. A
-   second run asks nothing. The removal takes away what the script
-   installed. In the universal framework a mock system stands for a real
-   one, with stubs of every tool. A real system replaces the mock. Its five
-   cases are true tests, inside the virtual machine of that system. The file
-   `tests/install/systems/<name>.sh` states the values of the system, which
-   are the requirements that a new system lacks and the plans of its
-   subscript.
-
-The option `--uninstall` of `install.sh` removes the tools that the script
-installed, and no tool that existed before. The file `~/.adversarial-install`
-records them.
-
-After the tests of a real system the script removes its tools from the
-virtual machine, then shuts the machine down, so the next test starts from a
-system without them. The option `--keep` of `run.sh` leaves the machine
-running. The option `--vm-reset` of `install.sh` does the same after one run.
-
-The mock system and the real systems exist side by side. The command
-`sh tests/install/run.sh` runs part 1, then part 2 for the system of the
-host, when the file of that system exists. The command
-`sh tests/install/run.sh mock` runs part 2 with the mock system on any host.
-Its 50 cases install nothing and build nothing.
-
-A real system keeps its own files, so that the branches of the systems merge
-without a conflict. They are the subscript `install/os/<name>.sh`, the values
-`tests/install/systems/<name>.sh` and the notes `install/os/<name>.md`, which
-state what the subscript does and which runs tested it.
-
-With the option `--vm` the script runs itself inside a virtual machine of the
-system, so the host stays unchanged.
-
-```
-sh install.sh --vm --yes               # a new virtual machine of this system
-sh install.sh --vm --os <name> --yes   # a virtual machine of another system
-sh tests/install/run.sh <name>         # the test of a real system
-```
-
-The subscript of a system states the image of its virtual machine, through
-the function `os_vm_image`. A provider of virtual machines is a file
-`install/vm/<name>.sh`, whose functions `install/vm/template.sh` states. The
-variable `INSTALL_VM` selects the provider. The default is `lima`, the
-provider over [Lima](https://lima-vm.io/). The host shares no directory with
-the virtual machine. The script copies the source into it as an archive.
-
-The provider is the test environment of the package, so the script sets it
-up as well. It checks the provider on the host. With a provider that is not
-ready, it prints the plan of the subscript of the host and asks whether to
-install it. It prints the configuration of the virtual machine before the
-creation. The provider `lima` creates a machine with 4 processors, 8 GiB of
-memory, a disk of 60 GiB and no mount. The variables `LIMA_CPUS`,
-`LIMA_MEMORY` and `LIMA_DISK` change the three sizes.
-
-| Exit code | Meaning |
+| File | Content |
 | --- | --- |
-| 0 | The package is built and its tests pass |
-| 1 | The environment is not ready |
-| 2 | The user cancelled |
-| 3 | The build failed |
-| 4 | The tests failed |
+| `book/results/hk_art_40.lean` | The Lean code that the supervisor accepted |
+| `book/results/hk_art_40.thread.md` | The whole discussion of the five agents |
 
-### After the installation
-
-The install script and `lake test` test the infrastructure only. Their six
-scenarios use the simulated assistants of `tests/mock_server.py`, so they
-need no AI. The scenario `book` checks that the 17 accepted Lean files of
-`book/results` still pass the Lean check. It does not produce those files.
-
-The formalization of a claim needs real Claude agents. This holds for a new
-issue, for the example issues and for a new run on the claims of the book,
-with `lake exe prove`. The user configures one of the two Claude backends
-before such a run.
+**Formalize a claim.** This step needs real Claude agents, so it needs one of
+two backends.
 
 | Backend | Requirement |
 | --- | --- |
-| `ffi` | An Anthropic API key in the secret store. On macOS the command `security add-generic-password -a "$USER" -s lean-aibackend-anthropic-api-key -w` stores it. |
 | `cli` | The `claude` CLI, already logged in |
+| `ffi` | An Anthropic API key in the secret store. On macOS the command `security add-generic-password -a "$USER" -s lean-aibackend-anthropic-api-key -w` stores it. |
 
-No script of this package configures a backend. The install script neither
-stores a key nor installs the `claude` CLI. The executable `prove` checks the
-`ffi` backend at its start. Without a key it stops before the first issue
-and prints the Keychain command above.
+```
+rm book/results/hk_art_40.thread.md
+lake exe prove book/claims.json cli 40
+```
 
-## Quick start
+A run skips a claim whose thread file exists, hence the removal. The run
+spends tokens. The agents are not deterministic, so the new result can differ
+from the recorded one. The command `git checkout book/results` restores the
+recorded files.
+
+The section "The book" below describes the claims and the recorded runs.
+
+## The executable `prove`
 
 The executable `prove` runs the flow with five real Claude agents per issue.
 The backend is `ffi` unless the second argument says `cli`. Without an API key
