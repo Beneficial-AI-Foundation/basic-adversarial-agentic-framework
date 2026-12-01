@@ -77,19 +77,24 @@ file `install/os/template.sh` states the functions of a subscript. No
 subscript of a real system exists yet. On such a system the script checks,
 builds and tests, but it installs nothing.
 
-The command `sh tests/install/run.sh` tests the script on the mock system,
-with mock subscripts and with stubs of every tool. Its 42 cases install
-nothing and build nothing. Four cases are the same for every system. A new
-system lacks tools. A cancelled run installs nothing. The script installs,
-builds and tests. A second run asks nothing. The other 38 cases test the
-framework with a tool, an installation, a build or a provider that fails on
-request.
+The tests of the script have two parts.
 
-The command `sh tests/install/run.sh <name>` runs the four cases on a real
-system, inside the virtual machine of that system. The file
-`tests/install/systems/<name>.sh` states the values of the system, which
-replace the values of the mock system. They are the requirements that a new
-system lacks and the plans of its subscript.
+1. The tests of a system are four cases. A new system lacks tools. A
+   cancelled run installs nothing. The script installs, builds and tests. A
+   second run asks nothing. In the universal framework a mock system stands
+   for a real one, with stubs of every tool. A real system replaces the
+   mock. Its four cases are true tests, inside the virtual machine of that
+   system. The file `tests/install/systems/<name>.sh` states the values of
+   the system, which are the requirements that a new system lacks and the
+   plans of its subscript.
+2. The tests of the universal part are 38 cases. They hold no detail of a
+   real system, so they always use the mock, with a tool, an installation, a
+   build or a provider that fails on request.
+
+The command `sh tests/install/run.sh` runs the tests of the system of the
+host, when the file of that system exists. The command
+`sh tests/install/run.sh mock` runs the 42 mock cases on any host. They
+install nothing and build nothing.
 
 With the option `--vm` the script runs itself inside a virtual machine of the
 system, so the host stays unchanged.

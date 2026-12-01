@@ -3,25 +3,37 @@
 #
 # Usage: sh tests/install/run.sh [<system>] [--keep]
 #
-# The system is mock by default. Its file tests/install/systems/<system>.sh
-# states the values of that system and the way to run install.sh on it. The
-# file tests/install/systems/template.sh states both.
+# The suite has two parts.
 #
-# The four cases below are the same for every system. With the system mock
-# they use stubs of every tool, so they install nothing and build nothing.
-# With a real system they run inside the virtual machine of that system, and
-# the values of the mock system give way to the values of the real one. The
-# option --keep leaves that virtual machine in place at the end.
+# 1. The tests of a system, which are the four cases below. In the universal
+#    framework the mock system stands for a real one, with stubs of every
+#    tool. A real system replaces the mock. Its cases are true tests, inside
+#    the virtual machine of that system, with the values of that system.
+# 2. The tests of the universal part, in tests/install/framework_cases.sh.
+#    They hold no detail of a real system, so they always use the mock.
 #
-# The mock system adds the cases of tests/install/framework_cases.sh, which
-# need a tool, an installation, a build or a provider that fails on request.
+# Without an argument the system is the one of this host, when the file
+# tests/install/systems/<system>.sh exists for it. The true tests of the host
+# system then replace the mock tests of part 1. Otherwise the system is mock.
+# The argument mock selects the mock system on any host. The file
+# tests/install/systems/template.sh states the content of the file of a
+# system. The option --keep leaves the virtual machine of a real system in
+# place at the end.
 
 set -u
 
 TESTS=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TESTS/../.." && pwd)
 
-SYSTEM=mock
+# The system of this host, with the names of install.sh.
+case $(uname -s) in
+  Darwin) HOST_SYSTEM=macos ;;
+  Linux) HOST_SYSTEM=linux ;;
+  MINGW*|MSYS*|CYGWIN*) HOST_SYSTEM=windows ;;
+  *) HOST_SYSTEM=unknown ;;
+esac
+
+SYSTEM=
 KEEP=0
 for arg in "$@"; do
   case $arg in
@@ -29,6 +41,9 @@ for arg in "$@"; do
     *) SYSTEM=$arg ;;
   esac
 done
+if [ -z "$SYSTEM" ]; then
+  if [ -f "$TESTS/systems/$HOST_SYSTEM.sh" ]; then SYSTEM=$HOST_SYSTEM; else SYSTEM=mock; fi
+fi
 case $SYSTEM in
   *[!a-z0-9_]*|'') echo "run.sh: the system name '$SYSTEM' is not valid" >&2; exit 64 ;;
 esac
