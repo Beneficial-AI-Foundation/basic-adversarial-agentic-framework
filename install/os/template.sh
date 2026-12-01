@@ -1,0 +1,48 @@
+# The template of the subscript of an operating system.
+#
+# The script install.sh sources the file install/os/<name>.sh, where <name> is
+# macos, linux or windows. A subscript runs under a POSIX shell. It defines the
+# functions below. Each function is optional, apart from os_install.
+#
+# The universal requirements have these identifiers.
+#   git elan cc libcurl python3 openssl
+# The script install.sh checks them itself. A subscript states how its system
+# installs each one.
+
+# Prints the identifiers of the further requirements of this system, separated
+# by spaces. An identifier consists of letters, digits and underscores.
+os_requirements() {
+  echo ""
+}
+
+# Prints the title of the further requirement $1.
+os_requirement_title() {
+  echo "$1"
+}
+
+# Checks the further requirement $1. A failed check prints its reason on the
+# standard output and returns 1.
+os_check() {
+  echo "the template checks no requirement"
+  return 1
+}
+
+# Prints, in one line, how this system installs the requirement $1. The user
+# reads the line before the question about the installation.
+os_install_plan() {
+  echo "the template installs nothing"
+}
+
+# Installs the requirement $1, which is universal or of this system. The
+# function returns 0 after a successful installation. The script install.sh
+# checks every requirement again afterwards.
+os_install() {
+  return 1
+}
+
+# Reads the log $1 of a failed build. For each cause that this system knows,
+# the function calls
+#   diagnosis "<the cause>" "<the course of action>"
+os_diagnose() {
+  :
+}

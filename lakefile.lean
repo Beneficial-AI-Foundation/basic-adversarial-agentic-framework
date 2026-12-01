@@ -32,6 +32,14 @@ lean_exe scenarios where
   srcDir := "tests"
   moreLinkArgs := curlLinkArgs
 
+/-- Checks the environment. The script `install.sh` holds the requirements of
+every operating system, so this script runs `sh install.sh --check`. Usage:
+`lake run check`. -/
+script check do
+  let path := (← getRootPackage).dir / "install.sh"
+  let child ← IO.Process.spawn { cmd := "sh", args := #[path.toString, "--check"] }
+  child.wait
+
 /-- The test driver. It builds and runs the executable `scenarios`. -/
 @[test_driver]
 script test args do

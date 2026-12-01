@@ -50,6 +50,45 @@ The command `lake test` fetches `lean-aibackend`, builds the package and runs
 the scenarios with simulated assistants. It needs no API key and no Claude
 CLI.
 
+### The install script
+
+The script `install.sh` checks the environment, builds the package and runs
+the tests.
+
+```
+sh install.sh            # check, offer to install, build, test
+sh install.sh --check    # check only, also as `lake run check`
+sh install.sh --yes      # install the missing tools without a question
+```
+
+The script has four phases.
+
+1. It checks the requirements of the table above, and `git`, with which Lake
+   fetches `lean-aibackend`.
+2. With unmet requirements it prints the plan for each one and asks whether
+   to install the tools. Any answer but `y` cancels.
+3. It builds `prove` and `scenarios`. A failed build ends with a report that
+   holds the first errors, a diagnosis and a course of action.
+4. After a successful build it runs `lake test`.
+
+The requirements are the same on every operating system. The installation of
+a tool differs, so each system has a subscript `install/os/<name>.sh`. The
+file `install/os/template.sh` states the functions of a subscript. No
+subscript of a real system exists yet. On such a system the script checks,
+builds and tests, but it installs nothing.
+
+The command `sh tests/install/run.sh` runs 20 cases of the script with mock
+subscripts and with stubs of every tool. The cases install nothing and build
+nothing.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The package is built and its tests pass |
+| 1 | The environment is not ready |
+| 2 | The user cancelled |
+| 3 | The build failed |
+| 4 | The tests failed |
+
 A run with real agents needs one of the two Claude backends.
 
 | Backend | Requirement |
