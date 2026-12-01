@@ -77,9 +77,19 @@ file `install/os/template.sh` states the functions of a subscript. No
 subscript of a real system exists yet. On such a system the script checks,
 builds and tests, but it installs nothing.
 
-The command `sh tests/install/run.sh` runs 38 cases of the script with mock
-subscripts and with stubs of every tool. The cases install nothing and build
-nothing.
+The command `sh tests/install/run.sh` tests the script on the mock system,
+with mock subscripts and with stubs of every tool. Its 42 cases install
+nothing and build nothing. Four cases are the same for every system. A new
+system lacks tools. A cancelled run installs nothing. The script installs,
+builds and tests. A second run asks nothing. The other 38 cases test the
+framework with a tool, an installation, a build or a provider that fails on
+request.
+
+The command `sh tests/install/run.sh <name>` runs the four cases on a real
+system, inside the virtual machine of that system. The file
+`tests/install/systems/<name>.sh` states the values of the system, which
+replace the values of the mock system. They are the requirements that a new
+system lacks and the plans of its subscript.
 
 With the option `--vm` the script runs itself inside a virtual machine of the
 system, so the host stays unchanged.
@@ -87,7 +97,7 @@ system, so the host stays unchanged.
 ```
 sh install.sh --vm --yes               # a new virtual machine of this system
 sh install.sh --vm --os <name> --yes   # a virtual machine of another system
-sh tests/install/run_vm.sh <name>      # the test of a real system
+sh tests/install/run.sh <name>         # the test of a real system
 ```
 
 The subscript of a system states the image of its virtual machine, through
@@ -104,10 +114,6 @@ install it. It prints the configuration of the virtual machine before the
 creation. The provider `lima` creates a machine with 4 processors, 8 GiB of
 memory, a disk of 60 GiB and no mount. The variables `LIMA_CPUS`,
 `LIMA_MEMORY` and `LIMA_DISK` change the three sizes.
-
-The script `tests/install/run_vm.sh` runs three cases on one virtual machine
-of the chosen system. A new machine must lack tools. The script then
-installs, builds and tests without a question. A second run asks nothing.
 
 | Exit code | Meaning |
 | --- | --- |
