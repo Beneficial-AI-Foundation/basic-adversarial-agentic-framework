@@ -79,23 +79,33 @@ builds and tests, but it installs nothing.
 
 The tests of the script have two parts, which every run executes.
 
-1. The tests of the universal part are 38 cases. They hold no detail of a
+1. The tests of the universal part are 45 cases. They hold no detail of a
    real system, so they use mocks on every host, with a tool, an
    installation, a build or a provider that fails on request.
-2. The tests of a system are four cases. A new system lacks tools. A
+2. The tests of a system are five cases. A new system lacks tools. A
    cancelled run installs nothing. The script installs, builds and tests. A
-   second run asks nothing. In the universal framework a mock system stands
+   second run asks nothing. The removal takes away what the script
+   installed. In the universal framework a mock system stands
    for a real one, with stubs of every tool. A real system replaces the
-   mock. Its four cases are true tests, inside the virtual machine of that
+   mock. Its five cases are true tests, inside the virtual machine of that
    system. The file `tests/install/systems/<name>.sh` states the values of
    the system, which are the requirements that a new system lacks and the
    plans of its subscript.
+
+The option `--uninstall` of `install.sh` removes the tools that the script
+installed, and no tool that existed before. The file `~/.adversarial-install`
+records them.
+
+After the tests of a real system the script removes its tools from the
+virtual machine, then shuts the machine down, so the next test starts from a
+system without them. The option `--keep` of `run.sh` leaves the machine
+running. The option `--vm-reset` of `install.sh` does the same after one run.
 
 The mock system and the real systems exist side by side. The command
 `sh tests/install/run.sh` runs part 1, then part 2 for the system of the
 host, when the file of that system exists. The command
 `sh tests/install/run.sh mock` runs part 2 with the mock system on any host.
-Its 42 cases install nothing and build nothing.
+Its 50 cases install nothing and build nothing.
 
 A real system keeps its own files, so that the branches of the systems merge
 without a conflict. They are the subscript `install/os/<name>.sh`, the values

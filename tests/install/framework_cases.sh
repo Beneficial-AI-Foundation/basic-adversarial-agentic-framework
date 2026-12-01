@@ -188,6 +188,79 @@ expect_code 0
 expect_line vm.calls "delete $VM"
 expect_out "is deleted"
 
+begin "a virtual machine, without the installed tools and shut down at the end" "git cc"
+ARGS="--vm --yes --vm-reset"
+run
+expect_code 0
+expect_calls install.calls "os_install elan,os_install libcurl,os_install python3,os_install openssl,"
+expect_calls uninstall.calls "os_uninstall elan,os_uninstall libcurl,os_uninstall openssl,os_uninstall python3,"
+expect_line vm.calls "run $VM cd adversarial && sh install.sh --os mock --uninstall --yes"
+expect_line vm.calls "stop $VM"
+expect_no_line vm.calls "delete"
+expect_out "holds no tool of the script any more"
+expect_out "is shut down"
+[ -x "$MOCK_BIN/git" ] || fail "the removal took a tool that existed before"
+
+begin "a virtual machine whose shutdown fails" "$ALL"
+ARGS="--vm --vm-reset"
+run MOCK_VM_STOP_FAIL=1
+expect_code 0
+expect_out "could not shut the virtual machine"
+
+# The cases of the option --uninstall.
+
+begin "the removal takes the installed tools and no other" "git cc"
+ARGS=--yes
+run
+expect_code 0
+ARGS="--uninstall --yes"
+run
+expect_code 0
+expect_out "plan: remove the stub of elan"
+expect_calls uninstall.calls "os_uninstall elan,os_uninstall libcurl,os_uninstall openssl,os_uninstall python3,"
+expect_out "ok       git"
+expect_out "ok       a C compiler"
+expect_out "missing  elan"
+[ ! -e "$W/home/.adversarial-install" ] || fail "the record of the installed tools remains"
+
+begin "the removal on a system where the script installed nothing" "$ALL"
+ARGS="--uninstall --yes"
+run
+expect_code 0
+expect_out "installed no tool here"
+expect_calls uninstall.calls ""
+[ -x "$MOCK_BIN/elan" ] || fail "the removal took a tool that existed before"
+
+begin "the removal, answer no" "git cc"
+ARGS=--yes
+run
+ARGS=--uninstall
+INPUT="n
+"
+run
+expect_code 2
+expect_out "Remove these tools now"
+expect_out "The script removed nothing"
+expect_calls uninstall.calls ""
+
+begin "a removal that fails keeps the tool on record" "git cc"
+ARGS=--yes
+run
+ARGS="--uninstall --yes"
+run MOCK_UNINSTALL_FAIL=libcurl
+expect_code 1
+expect_out "The removal is not complete. These tools remain. libcurl"
+[ "$(cat "$W/home/.adversarial-install")" = libcurl ] || fail "the record does not hold libcurl alone"
+
+begin "the removal on a system whose subscript removes nothing" "git cc"
+ARGS=--yes
+run
+OS_NAME=mock_checkonly
+ARGS="--uninstall --yes"
+run
+expect_code 1
+expect_out "removes no tool"
+
 begin "a virtual machine with missing tools, answer yes" "git cc"
 ARGS=--vm
 INPUT="y
@@ -218,6 +291,7 @@ ARGS="--vm --vm-reuse"
 run
 expect_code 0
 expect_out "The virtual machine exists, so this run uses it"
+expect_line vm.calls "start $VM"
 [ "$(grep -c '^create ' "$MOCK_STATE/vm.calls")" -eq 1 ] || fail "the provider created the machine again"
 
 begin "the option --vm-reuse without a machine creates one" "$ALL"

@@ -5,6 +5,7 @@
 #   MOCK_VM_UNAVAILABLE   when set, the provider is not ready before its
 #                         installation
 #   MOCK_VM_CREATE_FAIL   when set, the creation of a machine fails
+#   MOCK_VM_STOP_FAIL     when set, the shutdown of a machine fails
 
 vm_title() {
   echo "the mock provider"
@@ -39,6 +40,16 @@ vm_put() {
 vm_run() {
   echo "run $1 $2" >> "$MOCK_STATE/vm.calls"
   (cd "$MOCK_STATE/vm/$1" && sh -c "$2")
+}
+
+vm_start() {
+  echo "start $1" >> "$MOCK_STATE/vm.calls"
+  [ -d "$MOCK_STATE/vm/$1" ]
+}
+
+vm_stop() {
+  echo "stop $1" >> "$MOCK_STATE/vm.calls"
+  [ -z "${MOCK_VM_STOP_FAIL:-}" ]
 }
 
 vm_delete() {

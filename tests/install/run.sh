@@ -8,7 +8,7 @@
 # 1. The tests of the universal part, in tests/install/framework_cases.sh.
 #    They hold no detail of a real system, so they use the mock harness on
 #    every host.
-# 2. The tests of a system, which are the four cases at the end of this file.
+# 2. The tests of a system, which are the five cases at the end of this file.
 #    In the universal framework the mock system stands for a real one, with
 #    stubs of every tool. A real system replaces the mock. Its cases are true
 #    tests, inside the virtual machine of that system, with the values of
@@ -19,8 +19,9 @@
 # of this host, when its file exists. Otherwise it is mock. An argument
 # selects any system, mock included. The file
 # tests/install/systems/template.sh states the content of the file of a
-# system. The option --keep leaves the virtual machine of a real system in
-# place at the end.
+# system. After the tests of a real system the script removes the tools that
+# it installed in the virtual machine, then shuts the machine down. The
+# option --keep leaves the machine running, as the tests left it.
 
 set -u
 
@@ -123,6 +124,15 @@ if [ "$FAILURES" -eq 0 ]; then
   expect_no_out "missing  "
   expect_no_out "Install these tools now"
   expect_out "The package is built and its tests pass"
+fi
+
+if [ "$FAILURES" -eq 0 ]; then
+  sys_case "the removal takes away what the script installed"
+  sys_run "" --uninstall --yes
+  expect_code 0
+  sys_run "" --check
+  expect_code 1
+  expect_each expect_out "$SYS_MISSING" "missing  "
 fi
 
 sys_end

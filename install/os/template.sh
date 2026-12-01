@@ -42,6 +42,18 @@ os_install() {
   return 1
 }
 
+# Prints, in one line, how this system removes the requirement $1.
+os_uninstall_plan() {
+  echo "the template removes nothing"
+}
+
+# Removes the requirement $1, which install.sh installed before through
+# os_install. The option --uninstall of install.sh calls the function only
+# for such a requirement. The function returns 0 when the tool is gone.
+os_uninstall() {
+  return 1
+}
+
 # Reads the log $1 of a failed build. For each cause that this system knows,
 # the function calls
 #   diagnosis "<the cause>" "<the course of action>"

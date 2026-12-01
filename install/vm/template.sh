@@ -53,6 +53,17 @@ vm_run() {
   return 1
 }
 
+# Starts the virtual machine $1 when it is shut down. The function returns 0
+# for a machine that runs.
+vm_start() {
+  return 1
+}
+
+# Shuts the virtual machine $1 down. The machine keeps its disk.
+vm_stop() {
+  return 1
+}
+
 # Deletes the virtual machine $1.
 vm_delete() {
   return 1

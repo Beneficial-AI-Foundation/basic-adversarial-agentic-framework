@@ -43,6 +43,16 @@ vm_run() {
   limactl shell --workdir / "$1" sh -c "cd && $2"
 }
 
+vm_start() {
+  if [ "$(limactl list --format '{{.Status}}' "$1" 2> /dev/null)" = Running ]; then return 0; fi
+  limactl start --tty=false "$1"
+}
+
+vm_stop() {
+  if [ "$(limactl list --format '{{.Status}}' "$1" 2> /dev/null)" != Running ]; then return 0; fi
+  limactl stop "$1" > /dev/null 2>&1
+}
+
 vm_delete() {
   limactl delete --force "$1" > /dev/null 2>&1
 }

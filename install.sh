@@ -21,8 +21,11 @@
 # offers to install it through the subscript of the host, and prints its
 # configuration.
 #
-# Usage: sh install.sh [--check] [--yes] [--os <name>]
-#                      [--vm] [--vm-reuse] [--vm-delete] [--help]
+# With the option --uninstall the script removes the tools that it installed
+# itself, and nothing else. The file ~/.adversarial-install records them.
+#
+# Usage: sh install.sh [--check] [--yes] [--uninstall] [--os <name>]
+#                      [--vm] [--vm-reuse] [--vm-reset] [--vm-delete] [--help]
 #
 # Exit codes: 0 success, 1 the environment or the virtual machine is not
 # ready, 2 cancelled, 3 the build failed, 4 the tests failed, 64 wrong usage.
@@ -45,24 +48,30 @@ LIBCURL_MIN_VERNUM=075500
 CHECK_ONLY=0
 ASSUME_YES=0
 USE_VM=0
+UNINSTALL=0
 VM_REUSE=0
+VM_RESET=0
 VM_DELETE=0
 OS_OPTION=
 
 usage() {
   cat <<EOF
-Usage: sh install.sh [--check] [--yes] [--os <name>]
-                     [--vm] [--vm-reuse] [--vm-delete] [--help]
+Usage: sh install.sh [--check] [--yes] [--uninstall] [--os <name>]
+                     [--vm] [--vm-reuse] [--vm-reset] [--vm-delete] [--help]
 
   --check       Check the environment and stop. The exit code is 0 when the
                 environment is ready.
   --yes         Install the missing tools without a question.
+  --uninstall   Remove the tools that this script installed, and stop. The
+                script removes no tool that existed before.
   --os <name>   Select the system, for instance macos. Without the option the
                 script detects the system.
   --vm          Run the script inside a new virtual machine of the system.
                 The host stays unchanged. The variable INSTALL_VM selects
                 the provider, which is lima by default.
   --vm-reuse    With --vm, use the existing virtual machine when one exists.
+  --vm-reset    With --vm, remove at the end the tools that the script
+                installed in the virtual machine, then shut it down.
   --vm-delete   With --vm, delete the virtual machine at the end.
   --help        Print this text.
 
@@ -75,8 +84,10 @@ while [ $# -gt 0 ]; do
   case $1 in
     --check) CHECK_ONLY=1 ;;
     --yes) ASSUME_YES=1 ;;
+    --uninstall) UNINSTALL=1 ;;
     --vm) USE_VM=1 ;;
     --vm-reuse) VM_REUSE=1 ;;
+    --vm-reset) VM_RESET=1 ;;
     --vm-delete) VM_DELETE=1 ;;
     --os) [ $# -ge 2 ] || { usage >&2; exit 64; }; OS_OPTION=$2; shift ;;
     --help|-h) usage; exit 0 ;;
@@ -222,10 +233,18 @@ install_plan() {
   if has_function os_install_plan; then os_install_plan "$1"; else echo "the subscript states no plan"; fi
 }
 
-# Asks whether to install. The answer comes from the standard input.
+# The file that records the tools that this script installed.
+STATE_FILE=${INSTALL_STATE_FILE:-$HOME/.adversarial-install}
+
+record_installed() {
+  grep -qx "$1" "$STATE_FILE" 2> /dev/null || printf '%s\n' "$1" >> "$STATE_FILE"
+}
+
+# Asks the question $1, which is about the installation by default. The
+# answer comes from the standard input.
 confirm_installation() {
   [ "$ASSUME_YES" -eq 1 ] && return 0
-  printf '\nInstall these tools now? [y/N] '
+  printf '\n%s [y/N] ' "${1:-Install these tools now?}"
   answer=
   read -r answer || answer=
   case $answer in
@@ -260,7 +279,9 @@ install_missing() {
   heading "Installation"
   for id in $MISSING; do
     printf '  %sinstalling%s %s\n' "$YELLOW" "$RESET" "$(requirement_title "$id")"
-    if ! os_install "$id"; then
+    if os_install "$id"; then
+      record_installed "$id"
+    else
       note "  the installation of $id reported a failure"
     fi
   done
@@ -274,6 +295,53 @@ install_missing() {
     note "Read the output of the installation, repair its cause, then run this script again."
     exit 1
   fi
+}
+
+# ---------------------------------------------------------------- removal
+
+# Removes the tools that this script installed, then exits. A tool that
+# existed before the script stays.
+uninstall_tools() {
+  heading "Tools that this script installed on the system '$OS'"
+  ids=$(sort -u "$STATE_FILE" 2> /dev/null)
+  if [ -z "$ids" ]; then
+    note "This script installed no tool here, so it removes nothing."
+    exit 0
+  fi
+  if ! has_function os_uninstall; then
+    note "The subscript of the system '$OS' removes no tool."
+    exit 1
+  fi
+  for id in $ids; do
+    printf '  %s%s%s\n' "$BOLD" "$(requirement_title "$id")" "$RESET"
+    if has_function os_uninstall_plan; then note "    plan: $(os_uninstall_plan "$id")"; fi
+  done
+  if ! confirm_installation "Remove these tools now?"; then
+    printf '\n'
+    note "Cancelled. The script removed nothing."
+    exit 2
+  fi
+
+  heading "Removal"
+  remaining=
+  for id in $ids; do
+    printf '  %sremoving%s %s\n' "$YELLOW" "$RESET" "$(requirement_title "$id")"
+    if ! os_uninstall "$id"; then
+      note "  the removal of $id reported a failure"
+      remaining="$remaining $id"
+    fi
+  done
+  rm -f "$STATE_FILE"
+  for id in $remaining; do record_installed "$id"; done
+
+  heading "Environment after the removal"
+  check_environment
+  if [ -n "$remaining" ]; then
+    printf '\n'
+    note "The removal is not complete. These tools remain.$remaining"
+    exit 1
+  fi
+  exit 0
 }
 
 # ---------------------------------------------------------------- build
@@ -407,7 +475,9 @@ prepare_provider() {
     exit 2
   fi
   printf '  %sinstalling%s %s\n' "$YELLOW" "$RESET" "$(vm_title)"
-  if ! os_install "$VM_PROVIDER"; then
+  if os_install "$VM_PROVIDER"; then
+    record_installed "$VM_PROVIDER"
+  else
     note "  the installation of $VM_PROVIDER reported a failure"
   fi
   reason=$(vm_provider_check) || vm_failure "The provider '$VM_PROVIDER' is still not ready. $reason"
@@ -448,6 +518,7 @@ run_in_vm() {
 
   if [ "$VM_REUSE" -eq 1 ] && vm_exists "$name"; then
     note "The virtual machine exists, so this run uses it."
+    vm_start "$name" || vm_failure "The provider could not start the virtual machine."
   else
     note "Creating the virtual machine. The host shares no directory with it."
     vm_create "$name" "$image" || vm_failure "The provider could not create the virtual machine."
@@ -465,6 +536,7 @@ run_in_vm() {
   inner=" --os $OS"
   [ "$CHECK_ONLY" -eq 1 ] && inner="$inner --check"
   [ "$ASSUME_YES" -eq 1 ] && inner="$inner --yes"
+  [ "$UNINSTALL" -eq 1 ] && inner="$inner --uninstall"
   heading "Run inside the virtual machine"
   vm_run "$name" "cd adversarial && sh install.sh$inner"
   code=$?
@@ -474,6 +546,18 @@ run_in_vm() {
   if [ "$VM_DELETE" -eq 1 ]; then
     vm_delete "$name"
     note "The virtual machine '$name' is deleted."
+  elif [ "$VM_RESET" -eq 1 ]; then
+    note "Removing the tools that the script installed in the virtual machine."
+    if vm_run "$name" "cd adversarial && sh install.sh --os $OS --uninstall --yes" > /dev/null 2>&1; then
+      note "The virtual machine '$name' holds no tool of the script any more."
+    else
+      note "The removal inside the virtual machine '$name' is not complete."
+    fi
+    if vm_stop "$name"; then
+      note "The virtual machine '$name' is shut down."
+    else
+      note "The provider could not shut the virtual machine '$name' down."
+    fi
   else
     vm_describe "$name" | sed 's/^/  /'
   fi
@@ -487,6 +571,10 @@ if [ "$USE_VM" -eq 1 ]; then
 fi
 
 add_elan_to_path
+
+if [ "$UNINSTALL" -eq 1 ]; then
+  uninstall_tools
+fi
 
 heading "Environment of the system '$OS'"
 if [ "$HAVE_SUBSCRIPT" -eq 0 ]; then
