@@ -16,7 +16,10 @@
 # With the option --vm the script runs itself inside a virtual machine of the
 # system, so that the host stays unchanged. The subscript of the system states
 # the image of its machine. A provider of virtual machines is the file
-# install/vm/<name>.sh, whose functions install/vm/template.sh states.
+# install/vm/<name>.sh, whose functions install/vm/template.sh states. The
+# provider is the test environment of the package. The script checks it,
+# offers to install it through the subscript of the host, and prints its
+# configuration.
 #
 # Usage: sh install.sh [--check] [--yes] [--os <name>]
 #                      [--vm] [--vm-reuse] [--vm-delete] [--help]
@@ -116,10 +119,19 @@ case $OS in
   *[!a-z0-9_]*|'') echo "install.sh: the system name '$OS' is not valid" >&2; exit 64 ;;
 esac
 
+# The system of the host. With the option --vm the system $OS is the one of
+# the virtual machine, and the host installs the provider.
+HOST_OS=$(OS_OPTION=; detect_os)
+case $HOST_OS in
+  *[!a-z0-9_]*|'') echo "install.sh: the system name '$HOST_OS' is not valid" >&2; exit 64 ;;
+esac
+
+# The subscript of this shell. It is the one of the host with the option --vm.
+if [ "$USE_VM" -eq 1 ]; then LOCAL_OS=$HOST_OS; else LOCAL_OS=$OS; fi
 HAVE_SUBSCRIPT=0
-if [ -f "$OS_DIR/$OS.sh" ]; then
+if [ -f "$OS_DIR/$LOCAL_OS.sh" ]; then
   # shellcheck disable=SC1090
-  . "$OS_DIR/$OS.sh"
+  . "$OS_DIR/$LOCAL_OS.sh"
   HAVE_SUBSCRIPT=1
 fi
 
@@ -374,6 +386,34 @@ archive_source() {
   fi
 }
 
+# Makes the provider ready on the host. The provider is the test environment
+# of the package. The subscript of the host installs it, after a question.
+prepare_provider() {
+  heading "Test environment of the host '$HOST_OS'"
+  if reason=$(vm_provider_check); then
+    ok "$(vm_title)"
+    return 0
+  fi
+  missing "$(vm_title)"
+  note "         $reason"
+  if [ "$HAVE_SUBSCRIPT" -eq 0 ] || ! has_function os_install; then
+    vm_failure "The host '$HOST_OS' has no subscript that installs the provider. Install it, then run this script again."
+  fi
+  note "         plan: $(install_plan "$VM_PROVIDER")"
+  if [ "$CHECK_ONLY" -eq 1 ]; then exit 1; fi
+  if ! confirm_installation; then
+    printf '\n'
+    note "Cancelled. The script installed nothing and created no virtual machine."
+    exit 2
+  fi
+  printf '  %sinstalling%s %s\n' "$YELLOW" "$RESET" "$(vm_title)"
+  if ! os_install "$VM_PROVIDER"; then
+    note "  the installation of $VM_PROVIDER reported a failure"
+  fi
+  reason=$(vm_provider_check) || vm_failure "The provider '$VM_PROVIDER' is still not ready. $reason"
+  ok "$(vm_title)"
+}
+
 # Runs this script inside a virtual machine of the system, then exits with
 # the exit code of that run.
 run_in_vm() {
@@ -385,17 +425,26 @@ run_in_vm() {
     || vm_failure "No provider of virtual machines has the name '$VM_PROVIDER'."
   # shellcheck disable=SC1090
   . "$VM_DIR/$VM_PROVIDER.sh"
-  has_function os_vm_image \
-    || vm_failure "The system '$OS' has no subscript that states a virtual machine."
-  image=$(os_vm_image "$VM_PROVIDER")
+  [ -f "$OS_DIR/$OS.sh" ] \
+    || vm_failure "The system '$OS' has no subscript, so it states no virtual machine."
+  # A subshell reads the subscript of the system of the machine, so that its
+  # functions do not replace those of the host.
+  image=$(
+    unset -f os_vm_image 2> /dev/null
+    # shellcheck disable=SC1090
+    . "$OS_DIR/$OS.sh"
+    if has_function os_vm_image; then os_vm_image "$VM_PROVIDER"; fi
+  )
   [ -n "$image" ] \
-    || vm_failure "The subscript of '$OS' states no image for the provider '$VM_PROVIDER'."
-  reason=$(vm_provider_check) || vm_failure "The provider '$VM_PROVIDER' is not ready. $reason"
+    || vm_failure "The subscript of '$OS' states no virtual machine for the provider '$VM_PROVIDER'."
 
   name=adversarial-install-$(printf '%s' "$OS" | tr '_' '-')
   note "provider $VM_PROVIDER"
   note "image    $image"
   note "name     $name"
+  vm_configuration | sed 's/^/  /'
+
+  prepare_provider
 
   if [ "$VM_REUSE" -eq 1 ] && vm_exists "$name"; then
     note "The virtual machine exists, so this run uses it."
@@ -413,7 +462,7 @@ run_in_vm() {
   vm_run "$name" "rm -rf adversarial && mkdir adversarial && tar -xf adversarial-source.tar -C adversarial" \
     || vm_failure "The virtual machine could not unpack the source."
 
-  inner=
+  inner=" --os $OS"
   [ "$CHECK_ONLY" -eq 1 ] && inner="$inner --check"
   [ "$ASSUME_YES" -eq 1 ] && inner="$inner --yes"
   heading "Run inside the virtual machine"

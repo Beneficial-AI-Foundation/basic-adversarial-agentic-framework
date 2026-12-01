@@ -77,7 +77,7 @@ file `install/os/template.sh` states the functions of a subscript. No
 subscript of a real system exists yet. On such a system the script checks,
 builds and tests, but it installs nothing.
 
-The command `sh tests/install/run.sh` runs 33 cases of the script with mock
+The command `sh tests/install/run.sh` runs 38 cases of the script with mock
 subscripts and with stubs of every tool. The cases install nothing and build
 nothing.
 
@@ -96,6 +96,14 @@ the function `os_vm_image`. A provider of virtual machines is a file
 variable `INSTALL_VM` selects the provider. The default is `lima`, the
 provider over [Lima](https://lima-vm.io/). The host shares no directory with
 the virtual machine. The script copies the source into it as an archive.
+
+The provider is the test environment of the package, so the script sets it
+up as well. It checks the provider on the host. With a provider that is not
+ready, it prints the plan of the subscript of the host and asks whether to
+install it. It prints the configuration of the virtual machine before the
+creation. The provider `lima` creates a machine with 4 processors, 8 GiB of
+memory, a disk of 60 GiB and no mount. The variables `LIMA_CPUS`,
+`LIMA_MEMORY` and `LIMA_DISK` change the three sizes.
 
 The script `tests/install/run_vm.sh` runs three cases on one virtual machine
 of the chosen system. A new machine must lack tools. The script then

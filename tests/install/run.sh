@@ -226,8 +226,10 @@ expect_out "The package is built and its tests pass"
 expect_out "ended with the exit code 0"
 expect_line vm.calls "create $VM image-of-the-mock-system"
 expect_line vm.calls "put $VM adversarial-source.tar"
-expect_line vm.calls "run $VM cd adversarial && sh install.sh"
+expect_line vm.calls "run $VM cd adversarial && sh install.sh --os mock"
 expect_no_line vm.calls "delete"
+expect_out "ok       the mock provider"
+expect_out "size     none"
 expect_calls lake.calls "$LAKE_OK"
 [ -f "$MOCK_STATE/vm/$VM/adversarial/install.sh" ] || fail "the virtual machine lacks the source"
 [ ! -e "$MOCK_STATE/vm/$VM/adversarial/.lake" ] || fail "the virtual machine holds the directory .lake"
@@ -252,7 +254,7 @@ begin "a virtual machine passes the options --check and --yes on" "git"
 ARGS="--vm --check --yes"
 run
 expect_code 1
-expect_line vm.calls "run $VM cd adversarial && sh install.sh --check --yes"
+expect_line vm.calls "run $VM cd adversarial && sh install.sh --os mock --check --yes"
 expect_calls lake.calls ""
 
 begin "a virtual machine returns the exit code of a failed build" "$ALL"
@@ -277,13 +279,57 @@ run
 expect_code 0
 expect_line vm.calls "create $VM image-of-the-mock-system"
 
-begin "a provider that is not ready" "$ALL"
+begin "a provider that is not ready, installed by the host" "$ALL"
+ARGS="--vm --yes"
+run MOCK_VM_UNAVAILABLE=1
+expect_code 0
+expect_out "missing  the mock provider"
+expect_out "plan: create a stub of mock"
+expect_calls install.calls "os_install mock,"
+expect_line vm.calls "create $VM image-of-the-mock-system"
+expect_calls lake.calls "$LAKE_OK"
+
+begin "a provider that is not ready, answer no" "$ALL"
 ARGS=--vm
+INPUT="n
+"
+run MOCK_VM_UNAVAILABLE=1
+expect_code 2
+expect_out "created no virtual machine"
+expect_calls install.calls ""
+expect_no_line vm.calls "create"
+
+begin "a provider that is not ready, with the option --check" "$ALL"
+ARGS="--vm --check"
 run MOCK_VM_UNAVAILABLE=1
 expect_code 1
-expect_out "The provider 'mock' is not ready. The mock provider is switched off"
+expect_calls install.calls ""
 expect_no_line vm.calls "create"
-expect_calls lake.calls ""
+
+begin "a provider whose installation fails" "$ALL"
+ARGS="--vm --yes"
+run MOCK_VM_UNAVAILABLE=1 MOCK_INSTALL_FAIL=mock
+expect_code 1
+expect_out "The provider 'mock' is still not ready"
+expect_no_line vm.calls "create"
+
+begin "a provider that is not ready, on a host that installs nothing" "$ALL"
+OS_NAME=mock_checkonly
+ARGS="--vm --os mock --yes"
+run MOCK_VM_UNAVAILABLE=1
+expect_code 1
+expect_out "has no subscript that installs the provider"
+expect_no_line vm.calls "create"
+
+begin "a virtual machine of a system other than the host" "$ALL"
+OS_NAME=mock_checkonly
+ARGS="--vm --os mock"
+run
+expect_code 0
+expect_out "Virtual machine of the system 'mock'"
+expect_out "Test environment of the host 'mock_checkonly'"
+expect_line vm.calls "run $VM cd adversarial && sh install.sh --os mock"
+expect_calls lake.calls "$LAKE_OK"
 
 begin "a provider that fails to create the machine" "$ALL"
 ARGS=--vm
@@ -303,14 +349,14 @@ OS_NAME=mock_checkonly
 ARGS=--vm
 run
 expect_code 1
-expect_out "has no subscript that states a virtual machine"
+expect_out "states no virtual machine for the provider 'mock'"
 
 begin "a system whose subscript knows another provider only" "$ALL"
 ARGS=--vm
 mkdir -p "$W/vm"; cp "$TESTS/vm/mock.sh" "$W/vm/other.sh"
 run INSTALL_VM=other INSTALL_VM_DIR="$W/vm"
 expect_code 1
-expect_out "states no image for the provider 'other'"
+expect_out "states no virtual machine for the provider 'other'"
 
 # The cases of the subscripts of the real systems. A file cases_<name>.sh sets
 # OS_NAME to its system and OS_SCRIPTS to "$ROOT/install/os" after each begin.

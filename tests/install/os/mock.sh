@@ -33,7 +33,10 @@ os_install() {
     *" $1 "*) echo "    the mock system fails to install $1"; return 1 ;;
   esac
   echo "os_install $1" >> "$MOCK_STATE/install.calls"
-  mock_stub "$1"
+  case $1 in
+    mock|other) : > "$MOCK_STATE/vm-provider-installed" ;;
+    *) mock_stub "$1" ;;
+  esac
 }
 
 os_diagnose() {

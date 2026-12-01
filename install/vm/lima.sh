@@ -9,6 +9,17 @@
 #   LIMA_MEMORY   the memory in GiB, 8 by default
 #   LIMA_DISK     the disk in GiB, 60 by default
 
+vm_title() {
+  echo "Lima, with the command limactl"
+}
+
+vm_configuration() {
+  echo "cpus     ${LIMA_CPUS:-4}"
+  echo "memory   ${LIMA_MEMORY:-8} GiB"
+  echo "disk     ${LIMA_DISK:-60} GiB"
+  echo "mounts   none"
+}
+
 vm_provider_check() {
   limactl --version > /dev/null 2>&1 \
     || { echo "The command limactl is not available. Lima provides it, see https://lima-vm.io/."; return 1; }

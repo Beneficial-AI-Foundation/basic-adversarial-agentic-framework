@@ -5,10 +5,24 @@
 # provider runs under a POSIX shell. It defines every function below.
 #
 # The image of a virtual machine comes from the subscript of the operating
-# system, through its function os_vm_image.
+# system, through its function os_vm_image. The provider is the test
+# environment of the package, so its configuration is part of this file.
 
-# Checks that the provider is ready on the host. A failed check prints its
-# reason on the standard output and returns 1.
+# Prints the title of the provider, as the check of the test environment
+# shows it.
+vm_title() {
+  echo "the template"
+}
+
+# Prints the configuration of a new virtual machine, one setting per line.
+vm_configuration() {
+  :
+}
+
+# Checks that the provider is ready on the host. With a provider that is not
+# ready, install.sh asks the subscript of the host for the installation,
+# through os_install_plan and os_install with the name of the provider. A
+# failed check prints its reason on the standard output and returns 1.
 vm_provider_check() {
   echo "the template provides no virtual machine"
   return 1

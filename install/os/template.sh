@@ -33,7 +33,9 @@ os_install_plan() {
   echo "the template installs nothing"
 }
 
-# Installs the requirement $1, which is universal or of this system. The
+# Installs the requirement $1, which is universal or of this system. With the
+# option --vm on this host, $1 is also the name of the provider of virtual
+# machines, for instance lima. The
 # function returns 0 after a successful installation. The script install.sh
 # checks every requirement again afterwards.
 os_install() {

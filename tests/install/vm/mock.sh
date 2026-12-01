@@ -2,11 +2,22 @@
 # machine is a directory of the host, and a command of the machine runs in a
 # shell of the host. The file vm.calls records each call. The variables below
 # select its behaviour.
-#   MOCK_VM_UNAVAILABLE   when set, the provider is not ready
+#   MOCK_VM_UNAVAILABLE   when set, the provider is not ready before its
+#                         installation
 #   MOCK_VM_CREATE_FAIL   when set, the creation of a machine fails
 
+vm_title() {
+  echo "the mock provider"
+}
+
+vm_configuration() {
+  echo "size     none"
+}
+
+# The mock subscript installs the provider by the creation of a marker file.
 vm_provider_check() {
-  [ -z "${MOCK_VM_UNAVAILABLE:-}" ] || { echo "The mock provider is switched off."; return 1; }
+  [ -z "${MOCK_VM_UNAVAILABLE:-}" ] || [ -f "$MOCK_STATE/vm-provider-installed" ] \
+    || { echo "The mock provider is switched off."; return 1; }
 }
 
 vm_exists() {
