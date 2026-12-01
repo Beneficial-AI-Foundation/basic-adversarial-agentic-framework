@@ -1,13 +1,14 @@
-# The template of the subscript of an operating system.
+# The template of the OS dependent installation script of an operating system.
 #
 # The script install.sh sources the file install/os/<name>.sh, where <name> is
-# macos, linux or windows. A subscript runs under a POSIX shell. It defines the
-# functions below. Each function is optional, apart from os_install.
+# macos, linux or windows. An OS dependent installation script runs under a
+# POSIX shell. It defines the functions below. Each function is optional,
+# apart from os_install.
 #
 # The universal requirements have these identifiers.
 #   git elan cc libcurl python3 openssl
-# The script install.sh checks them itself. A subscript states how its system
-# installs each one.
+# The script install.sh checks them itself. An OS dependent installation
+# script states how its system installs each one.
 
 # Prints the identifiers of the further requirements of this system, separated
 # by spaces. An identifier consists of letters, digits and underscores.

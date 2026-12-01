@@ -15,7 +15,8 @@ vm_configuration() {
   echo "size     none"
 }
 
-# The mock subscript installs the provider by the creation of a marker file.
+# The mock OS dependent installation script installs the provider by the
+# creation of a marker file.
 vm_provider_check() {
   [ -z "${MOCK_VM_UNAVAILABLE:-}" ] || [ -f "$MOCK_STATE/vm-provider-installed" ] \
     || { echo "The mock provider is switched off."; return 1; }

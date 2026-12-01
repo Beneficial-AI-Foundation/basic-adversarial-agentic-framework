@@ -1,5 +1,5 @@
-# A mock subscript that installs nothing, for the tests of install.sh. It
-# states one further requirement and no function os_install.
+# A mock OS dependent installation script that installs nothing, for the tests
+# of install.sh. It states one further requirement and no function os_install.
 
 os_requirements() {
   echo "mock_sdk"

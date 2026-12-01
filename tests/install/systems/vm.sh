@@ -1,7 +1,7 @@
 # The four functions of a real system, for tests/install/run.sh. They run
-# install.sh inside the virtual machine that the subscript of the system
-# states. A run uses the machine when it exists and creates it otherwise. The
-# variable INSTALL_VM selects the provider.
+# install.sh inside the virtual machine that the OS dependent installation
+# script of the system states. A run uses the machine when it exists and
+# creates it otherwise. The variable INSTALL_VM selects the provider.
 
 VM_RUNS=0
 
