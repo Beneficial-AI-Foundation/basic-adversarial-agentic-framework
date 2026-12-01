@@ -62,21 +62,25 @@ two backends.
 | `cli` | The `claude` CLI, already logged in |
 | `ffi` | An Anthropic API key in the secret store. On macOS the command `security add-generic-password -a "$USER" -s lean-aibackend-anthropic-api-key -w` stores it. |
 
+One issue has one formalization. The directory `results` beside a file of
+issues records it, and a run skips an issue whose thread file exists. The
+formalization of an issue therefore stays the same from run to run. A new
+formalization comes from a new issue or from a changed one.
+
 ```
-rm book/results/hk_art_40.thread.md
-lake exe prove book/claims.json cli 40
+lake exe prove my-issues.json cli       # the issues of a file of one's own
+lake exe prove book/claims.json cli     # the claims of the book without a result
 ```
 
-A run skips a claim whose thread file exists, hence the removal. The run
-spends tokens. The command `git checkout book/results` restores the recorded
-files.
+A file of issues is a JSON array. Each issue has the fields `number`,
+`title`, `text` and `theoremName`. Of the 18 claims of the book, only Art. 253
+Cor. has no result, and both recorded runs on it ended with an error. A run
+with real agents spends tokens.
 
-The agents are not deterministic. A new run on Art. 40 writes its own
-`hk_art_40.lean` and `hk_art_40.thread.md`, which can differ from the recorded
-files in four ways. They are the Lean statement with its proof, the
-discussion, the number of supervisor rounds and the status. The recorded runs
-show such differences. Art. 250 ended with an error in the first run, and the
-supervisor merged it in the second.
+A run recognizes an issue by its theorem name alone. It does not compare the
+text of the issue with the recorded one. An issue whose text changes under
+the same name keeps its recorded formalization until its thread file is
+removed.
 
 The file [book/README.md](book/README.md) describes the source, the claims,
 the recorded runs with their token usage, and the fidelity of the accepted
