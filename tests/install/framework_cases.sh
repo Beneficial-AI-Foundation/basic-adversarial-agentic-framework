@@ -124,14 +124,14 @@ expect_out "Test report"
 expect_out "FAIL book hk_art_40"
 expect_calls lake.calls "$LAKE_OK"
 
-begin "a system without a subscript, ready" "$ALL"
+begin "a system without an OS dependent installation script, ready" "$ALL"
 OS_NAME=nosuchsystem
 run
 expect_code 0
-expect_out "No subscript exists for this system"
+expect_out "No OS dependent installation script exists for this system"
 expect_calls lake.calls "$LAKE_OK"
 
-begin "a system without a subscript, with a missing tool" "git"
+begin "a system without an OS dependent installation script, with a missing tool" "git"
 OS_NAME=nosuchsystem
 ARGS=--yes
 run
@@ -139,7 +139,7 @@ expect_code 1
 expect_out "this script cannot install a tool here"
 expect_calls lake.calls ""
 
-begin "a subscript that installs nothing" "$ALL"
+begin "an OS dependent installation script that installs nothing" "$ALL"
 OS_NAME=mock_checkonly
 ARGS=--yes
 run
@@ -252,7 +252,7 @@ expect_code 1
 expect_out "The removal is not complete. These tools remain. libcurl"
 [ "$(cat "$W/home/.adversarial-install")" = libcurl ] || fail "the record does not hold libcurl alone"
 
-begin "the removal on a system whose subscript removes nothing" "git cc"
+begin "the removal on a system whose OS dependent installation script removes nothing" "git cc"
 ARGS=--yes
 run
 OS_NAME=mock_checkonly
@@ -339,7 +339,7 @@ OS_NAME=mock_checkonly
 ARGS="--vm --os mock --yes"
 run MOCK_VM_UNAVAILABLE=1
 expect_code 1
-expect_out "has no subscript that installs the provider"
+expect_out "has no OS dependent installation script that installs the provider"
 expect_no_line vm.calls "create"
 
 begin "a virtual machine of a system other than the host" "$ALL"
@@ -365,14 +365,14 @@ run INSTALL_VM=nosuchprovider
 expect_code 1
 expect_out "No provider of virtual machines has the name 'nosuchprovider'"
 
-begin "a system whose subscript states no virtual machine" "$ALL"
+begin "a system whose OS dependent installation script states no virtual machine" "$ALL"
 OS_NAME=mock_checkonly
 ARGS=--vm
 run
 expect_code 1
 expect_out "states no virtual machine for the provider 'mock'"
 
-begin "a system whose subscript knows another provider only" "$ALL"
+begin "a system whose OS dependent installation script knows another provider only" "$ALL"
 ARGS=--vm
 mkdir -p "$W/vm"; cp "$TESTS/vm/mock.sh" "$W/vm/other.sh"
 run INSTALL_VM=other INSTALL_VM_DIR="$W/vm"

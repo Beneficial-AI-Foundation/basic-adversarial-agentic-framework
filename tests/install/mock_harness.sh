@@ -1,8 +1,8 @@
 # The mock harness, for tests/install/run.sh. It runs install.sh with the mock
-# subscripts of tests/install/os, with the mock provider of tests/install/vm
-# and with stubs of every tool. The PATH of a case holds the stubs and a few
-# basic utilities. The tests of the universal part and the mock system both
-# use it.
+# OS dependent installation scripts of tests/install/os, with the mock
+# provider of tests/install/vm and with stubs of every tool. The PATH of a
+# case holds the stubs and a few basic utilities. The tests of the universal
+# part and the mock system both use it.
 
 ALL="git elan cc libcurl python3 openssl"
 UTILITIES="sh cat grep sed head tail sort tr mkdir rm chmod mktemp uname tee dirname tar cp"

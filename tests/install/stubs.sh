@@ -1,5 +1,6 @@
-# Stubs of the tools, for the tests of install.sh. The mock subscripts and the
-# test runner source this file. A stub is a small script in $MOCK_BIN.
+# Stubs of the tools, for the tests of install.sh. The mock OS dependent
+# installation scripts and the test runner source this file. A stub is a small
+# script in $MOCK_BIN.
 #
 # The variables below select the behaviour of the stubs at run time.
 #   MOCK_STATE         directory where the stub of lake records its calls

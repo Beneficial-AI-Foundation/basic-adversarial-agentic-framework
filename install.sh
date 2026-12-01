@@ -3,23 +3,25 @@
 #
 # The script has four phases.
 #   1. It checks the environment. The requirements below hold on every system.
-#      The subscript of the operating system may add requirements of its own.
-#   2. With unmet requirements, it shows the plan of the subscript and asks
-#      whether to install the tools or to cancel.
+#      The OS dependent installation script of the operating system may add
+#      requirements of its own.
+#   2. With unmet requirements, it shows the plan of the OS dependent
+#      installation script and asks whether to install the tools or to cancel.
 #   3. It builds the package. A failed build ends with a report that holds a
 #      diagnosis and a course of action.
 #   4. After a successful build it runs the tests.
 #
-# The subscript of an operating system is the file install/os/<name>.sh. The
-# file install/os/template.sh states the functions that a subscript defines.
+# The OS dependent installation script of an operating system is the file
+# install/os/<name>.sh. The file install/os/template.sh states the functions
+# that an OS dependent installation script defines.
 #
 # With the option --vm the script runs itself inside a virtual machine of the
-# system, so that the host stays unchanged. The subscript of the system states
-# the image of its machine. A provider of virtual machines is the file
-# install/vm/<name>.sh, whose functions install/vm/template.sh states. The
-# provider is the test environment of the package. The script checks it,
-# offers to install it through the subscript of the host, and prints its
-# configuration.
+# system, so that the host stays unchanged. The OS dependent installation
+# script of the system states the image of its machine. A provider of virtual
+# machines is the file install/vm/<name>.sh, whose functions
+# install/vm/template.sh states. The provider is the test environment of the
+# package. The script checks it, offers to install it through the OS dependent
+# installation script of the host, and prints its configuration.
 #
 # With the option --uninstall the script removes the tools that it installed
 # itself, and nothing else. The file ~/.adversarial-install records them.
@@ -137,13 +139,14 @@ case $HOST_OS in
   *[!a-z0-9_]*|'') echo "install.sh: the system name '$HOST_OS' is not valid" >&2; exit 64 ;;
 esac
 
-# The subscript of this shell. It is the one of the host with the option --vm.
+# The OS dependent installation script of this shell. It is the one of the
+# host with the option --vm.
 if [ "$USE_VM" -eq 1 ]; then LOCAL_OS=$HOST_OS; else LOCAL_OS=$OS; fi
-HAVE_SUBSCRIPT=0
+HAVE_OS_SCRIPT=0
 if [ -f "$OS_DIR/$LOCAL_OS.sh" ]; then
   # shellcheck disable=SC1090
   . "$OS_DIR/$LOCAL_OS.sh"
-  HAVE_SUBSCRIPT=1
+  HAVE_OS_SCRIPT=1
 fi
 
 # elan installs its commands here. A shell that started before the
@@ -230,7 +233,7 @@ check_environment() {
 # ---------------------------------------------------------------- installation
 
 install_plan() {
-  if has_function os_install_plan; then os_install_plan "$1"; else echo "the subscript states no plan"; fi
+  if has_function os_install_plan; then os_install_plan "$1"; else echo "the OS dependent installation script states no plan"; fi
 }
 
 # The file that records the tools that this script installed.
@@ -255,13 +258,13 @@ confirm_installation() {
 
 install_missing() {
   heading "Missing tools"
-  if [ "$HAVE_SUBSCRIPT" -eq 0 ]; then
-    note "No subscript exists for the system '$OS', so this script cannot install a tool here."
+  if [ "$HAVE_OS_SCRIPT" -eq 0 ]; then
+    note "No OS dependent installation script exists for the system '$OS', so this script cannot install a tool here."
     note "Install the tools above, then run this script again."
     exit 1
   fi
   if ! has_function os_install; then
-    note "The subscript of the system '$OS' installs no tool."
+    note "The OS dependent installation script of the system '$OS' installs no tool."
     note "Install the tools above, then run this script again."
     exit 1
   fi
@@ -310,7 +313,7 @@ uninstall_tools() {
     exit 0
   fi
   if ! has_function os_uninstall; then
-    note "The subscript of the system '$OS' removes no tool."
+    note "The OS dependent installation script of the system '$OS' removes no tool."
     exit 1
   fi
   for id in $ids; do
@@ -456,7 +459,8 @@ archive_source() {
 }
 
 # Makes the provider ready on the host. The provider is the test environment
-# of the package. The subscript of the host installs it, after a question.
+# of the package. The OS dependent installation script of the host installs
+# it, after a question.
 prepare_provider() {
   heading "Test environment of the host '$HOST_OS'"
   if reason=$(vm_provider_check); then
@@ -465,8 +469,8 @@ prepare_provider() {
   fi
   missing "$(vm_title)"
   note "         $reason"
-  if [ "$HAVE_SUBSCRIPT" -eq 0 ] || ! has_function os_install; then
-    vm_failure "The host '$HOST_OS' has no subscript that installs the provider. Install it, then run this script again."
+  if [ "$HAVE_OS_SCRIPT" -eq 0 ] || ! has_function os_install; then
+    vm_failure "The host '$HOST_OS' has no OS dependent installation script that installs the provider. Install it, then run this script again."
   fi
   note "         plan: $(install_plan "$VM_PROVIDER")"
   if [ "$CHECK_ONLY" -eq 1 ]; then exit 1; fi
@@ -496,9 +500,9 @@ run_in_vm() {
   # shellcheck disable=SC1090
   . "$VM_DIR/$VM_PROVIDER.sh"
   [ -f "$OS_DIR/$OS.sh" ] \
-    || vm_failure "The system '$OS' has no subscript, so it states no virtual machine."
-  # A subshell reads the subscript of the system of the machine, so that its
-  # functions do not replace those of the host.
+    || vm_failure "The system '$OS' has no OS dependent installation script, so it states no virtual machine."
+  # A subshell reads the OS dependent installation script of the system of the
+  # machine, so that its functions do not replace those of the host.
   image=$(
     unset -f os_vm_image 2> /dev/null
     # shellcheck disable=SC1090
@@ -506,7 +510,7 @@ run_in_vm() {
     if has_function os_vm_image; then os_vm_image "$VM_PROVIDER"; fi
   )
   [ -n "$image" ] \
-    || vm_failure "The subscript of '$OS' states no virtual machine for the provider '$VM_PROVIDER'."
+    || vm_failure "The OS dependent installation script of '$OS' states no virtual machine for the provider '$VM_PROVIDER'."
 
   name=adversarial-install-$(printf '%s' "$OS" | tr '_' '-')
   note "provider $VM_PROVIDER"
@@ -577,8 +581,8 @@ if [ "$UNINSTALL" -eq 1 ]; then
 fi
 
 heading "Environment of the system '$OS'"
-if [ "$HAVE_SUBSCRIPT" -eq 0 ]; then
-  note "No subscript exists for this system. The check covers the universal requirements only."
+if [ "$HAVE_OS_SCRIPT" -eq 0 ]; then
+  note "No OS dependent installation script exists for this system. The check covers the universal requirements only."
 fi
 check_environment
 

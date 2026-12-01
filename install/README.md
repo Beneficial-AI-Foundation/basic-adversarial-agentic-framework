@@ -67,10 +67,12 @@ records them.
 ## Systems
 
 The requirements are the same on every operating system. The installation of
-a tool differs, so each system has a subscript `install/os/<name>.sh`. The
-file `install/os/template.sh` states the functions of a subscript. A system
-with a subscript has notes in `install/os/<name>.md`. On a system without a
-subscript the script checks, builds and tests, but it installs nothing.
+a tool differs, so each system has an OS dependent installation script
+`install/os/<name>.sh`. The file `install/os/template.sh` states the
+functions of an OS dependent installation script. A system with such a script
+has notes in `install/os/<name>.md`. On a system without an OS dependent
+installation script, `install.sh` checks, builds and tests, but it installs
+nothing.
 
 ## Virtual machines
 
@@ -83,20 +85,21 @@ sh install.sh --vm --os <name> --yes   # a virtual machine of another system
 sh tests/install/run.sh <name>         # the test of a real system
 ```
 
-The subscript of a system states the image of its virtual machine, through
-the function `os_vm_image`. A provider of virtual machines is a file
-`install/vm/<name>.sh`, whose functions `install/vm/template.sh` states. The
-variable `INSTALL_VM` selects the provider. The default is `lima`, the
-provider over [Lima](https://lima-vm.io/). The host shares no directory with
-the virtual machine. The script copies the source into it as an archive.
+The OS dependent installation script of a system states the image of its
+virtual machine, through the function `os_vm_image`. A provider of virtual
+machines is a file `install/vm/<name>.sh`, whose functions
+`install/vm/template.sh` states. The variable `INSTALL_VM` selects the
+provider. The default is `lima`, the provider over
+[Lima](https://lima-vm.io/). The host shares no directory with the virtual
+machine. The script copies the source into it as an archive.
 
 The provider is the test environment of the package, so the script sets it
 up as well. It checks the provider on the host. With a provider that is not
-ready, it prints the plan of the subscript of the host and asks whether to
-install it. It prints the configuration of the virtual machine before the
-creation. The provider `lima` creates a machine with 4 processors, 8 GiB of
-memory, a disk of 60 GiB and no mount. The variables `LIMA_CPUS`,
-`LIMA_MEMORY` and `LIMA_DISK` change the three sizes.
+ready, it prints the plan of the OS dependent installation script of the host
+and asks whether to install it. It prints the configuration of the virtual
+machine before the creation. The provider `lima` creates a machine with 4
+processors, 8 GiB of memory, a disk of 60 GiB and no mount. The variables
+`LIMA_CPUS`, `LIMA_MEMORY` and `LIMA_DISK` change the three sizes.
 
 ## Tests of the script
 
@@ -112,8 +115,8 @@ The tests of the script have two parts, which every run executes.
    one, with stubs of every tool. A real system replaces the mock. Its five
    cases are true tests, inside the virtual machine of that system. The file
    `tests/install/systems/<name>.sh` states the values of the system, which
-   are the requirements that a new system lacks and the plans of its
-   subscript.
+   are the requirements that a new system lacks and the plans of its OS
+   dependent installation script.
 
 After the tests of a real system the script removes its tools from the
 virtual machine, then shuts the machine down, so the next test starts from a
@@ -127,9 +130,10 @@ host, when the file of that system exists. The command
 Its 50 cases install nothing and build nothing.
 
 A real system keeps its own files, so that the branches of the systems merge
-without a conflict. They are the subscript `install/os/<name>.sh`, the values
-`tests/install/systems/<name>.sh` and the notes `install/os/<name>.md`, which
-state what the subscript does and which runs tested it.
+without a conflict. They are the OS dependent installation script
+`install/os/<name>.sh`, the values `tests/install/systems/<name>.sh` and the
+notes `install/os/<name>.md`, which state what that script does and which
+runs tested it.
 
 ## What the tests of the package cover
 

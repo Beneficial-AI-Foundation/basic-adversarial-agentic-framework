@@ -4,9 +4,10 @@
 # <name> is the value of the variable INSTALL_VM, which is lima by default. A
 # provider runs under a POSIX shell. It defines every function below.
 #
-# The image of a virtual machine comes from the subscript of the operating
-# system, through its function os_vm_image. The provider is the test
-# environment of the package, so its configuration is part of this file.
+# The image of a virtual machine comes from the OS dependent installation
+# script of the operating system, through its function os_vm_image. The
+# provider is the test environment of the package, so its configuration is
+# part of this file.
 
 # Prints the title of the provider, as the check of the test environment
 # shows it.
@@ -20,9 +21,10 @@ vm_configuration() {
 }
 
 # Checks that the provider is ready on the host. With a provider that is not
-# ready, install.sh asks the subscript of the host for the installation,
-# through os_install_plan and os_install with the name of the provider. A
-# failed check prints its reason on the standard output and returns 1.
+# ready, install.sh asks the OS dependent installation script of the host for
+# the installation, through os_install_plan and os_install with the name of
+# the provider. A failed check prints its reason on the standard output and
+# returns 1.
 vm_provider_check() {
   echo "the template provides no virtual machine"
   return 1

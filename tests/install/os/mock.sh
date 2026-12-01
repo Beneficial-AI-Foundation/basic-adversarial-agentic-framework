@@ -1,6 +1,6 @@
-# A mock subscript, for the tests of install.sh. Its system "installs" a tool
-# by the creation of a stub in $MOCK_BIN. The variables below select its
-# behaviour.
+# A mock OS dependent installation script, for the tests of install.sh. Its
+# system "installs" a tool by the creation of a stub in $MOCK_BIN. The
+# variables below select its behaviour.
 #   MOCK_EXTRA_REQUIREMENTS   the further requirements, for instance mock_sdk
 #   MOCK_INSTALL_FAIL         the requirements whose installation fails
 #   MOCK_UNINSTALL_FAIL       the requirements whose removal fails
