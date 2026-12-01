@@ -1,6 +1,7 @@
 # The install script on macOS
 
-The subscript `install/os/macos.sh` is the part of `install.sh` for macOS.
+The file `install/os/macos.sh` is the OS dependent installation script of
+`install.sh` for macOS.
 
 ## Requirements and plans
 
@@ -8,7 +9,7 @@ macOS adds one requirement to the universal ones. The command
 `xcrun --show-sdk-path` must print the SDK path, which the definition
 `curlLinkArgs` of `lakefile.lean` uses.
 
-| Requirement | Plan of the subscript |
+| Requirement | Plan of the OS dependent installation script |
 | --- | --- |
 | `elan` | Download the installer of elan, then run it with `--default-toolchain none` |
 | `git`, `cc`, `python3`, the SDK path of `xcrun` | Install the Command Line Tools for Xcode once, through `softwareupdate -i` under `sudo`, without a dialog. The dialog of `xcode-select --install` is the fallback |
@@ -20,8 +21,8 @@ The installer of Homebrew installs the Command Line Tools with the same
 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh.
 
 The command `sudo` asks for a password on the terminal. A macOS guest of Lima
-stores the password of its user in the file `~/password`, which the subscript
-passes to `sudo`.
+stores the password of its user in the file `~/password`, which the OS
+dependent installation script passes to `sudo`.
 
 The wait for the dialog of the fallback lasts 1800 seconds at most. The
 variables `MACOS_CLT_TIMEOUT` and `MACOS_CLT_POLL` change the wait and the
@@ -36,7 +37,7 @@ machine.
 
 ## Runs
 
-Two runs tested the subscript.
+Two runs tested the OS dependent installation script.
 
 1. On macOS 26.5.1 on arm64, with libcurl 8.7.1, a run in a sandbox with a
    home directory without `elan` installed `elan`, built the package and
@@ -84,8 +85,8 @@ The option `--uninstall` removes what the script installed on macOS.
 
 - A new macOS always holds libcurl and `openssl`, so no run tested a system
   without them.
-- The subscript does not read the version of macOS, and no run tested a
-  version other than the two above.
+- The OS dependent installation script does not read the version of macOS,
+  and no run tested a version other than the two above.
 - No run tested the fallback through the dialog of `xcode-select --install`.
 - No run tested `sudo` with a password typed on a terminal. The virtual
   machine used the password file of Lima.

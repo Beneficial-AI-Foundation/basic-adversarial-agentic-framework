@@ -1,4 +1,4 @@
-# The subscript of macOS, for install.sh.
+# The OS dependent installation script of macOS, for install.sh.
 #
 # On macOS the universal requirements have three sources.
 #   The Command Line Tools for Xcode provide git, cc and python3, and the SDK
@@ -13,10 +13,11 @@
 # The system has one further requirement. The definition curlLinkArgs of
 # lakefile.lean asks `xcrun --show-sdk-path` for the SDK path.
 #
-# The subscript ran on macOS 26.5.1 on arm64, with libcurl 8.7.1. The four
-# tests of a system also passed in a new virtual machine with macOS 26.6.2.
-# The subscript does not read the version of macOS, and no run tested another
-# version. The file install/os/macos.md records the runs.
+# The OS dependent installation script ran on macOS 26.5.1 on arm64, with
+# libcurl 8.7.1. The four tests of a system also passed in a new virtual
+# machine with macOS 26.6.2. The OS dependent installation script does not
+# read the version of macOS, and no run tested another version. The file
+# install/os/macos.md records the runs.
 #
 # The variables below set the wait for the dialog of macOS, in seconds.
 #   MACOS_CLT_TIMEOUT   the longest wait, 1800 by default
