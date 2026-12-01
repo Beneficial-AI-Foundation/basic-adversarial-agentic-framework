@@ -1,6 +1,7 @@
-# The cases of the framework of install.sh. They need the mock system, whose
-# stubs make a tool, an installation, a build or a provider fail on request.
-# The file systems/mock.sh sources this file.
+# The tests of the universal part of install.sh. They hold no detail of a
+# real system. They use the mock harness, whose stubs make a tool, an
+# installation, a build or a provider fail on request. The script run.sh
+# sources this file on every host, beside the tests of a system.
 
 LAKE_OK="lake build prove scenarios,lake test,"
 

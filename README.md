@@ -77,9 +77,12 @@ file `install/os/template.sh` states the functions of a subscript. No
 subscript of a real system exists yet. On such a system the script checks,
 builds and tests, but it installs nothing.
 
-The tests of the script have two parts.
+The tests of the script have two parts, which every run executes.
 
-1. The tests of a system are four cases. A new system lacks tools. A
+1. The tests of the universal part are 38 cases. They hold no detail of a
+   real system, so they use mocks on every host, with a tool, an
+   installation, a build or a provider that fails on request.
+2. The tests of a system are four cases. A new system lacks tools. A
    cancelled run installs nothing. The script installs, builds and tests. A
    second run asks nothing. In the universal framework a mock system stands
    for a real one, with stubs of every tool. A real system replaces the
@@ -87,14 +90,17 @@ The tests of the script have two parts.
    system. The file `tests/install/systems/<name>.sh` states the values of
    the system, which are the requirements that a new system lacks and the
    plans of its subscript.
-2. The tests of the universal part are 38 cases. They hold no detail of a
-   real system, so they always use the mock, with a tool, an installation, a
-   build or a provider that fails on request.
 
-The command `sh tests/install/run.sh` runs the tests of the system of the
+The mock system and the real systems exist side by side. The command
+`sh tests/install/run.sh` runs part 1, then part 2 for the system of the
 host, when the file of that system exists. The command
-`sh tests/install/run.sh mock` runs the 42 mock cases on any host. They
-install nothing and build nothing.
+`sh tests/install/run.sh mock` runs part 2 with the mock system on any host.
+Its 42 cases install nothing and build nothing.
+
+A real system keeps its own files, so that the branches of the systems merge
+without a conflict. They are the subscript `install/os/<name>.sh`, the values
+`tests/install/systems/<name>.sh` and the notes `install/os/<name>.md`, which
+state what the subscript does and which runs tested it.
 
 With the option `--vm` the script runs itself inside a virtual machine of the
 system, so the host stays unchanged.

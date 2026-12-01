@@ -3,19 +3,21 @@
 #
 # Usage: sh tests/install/run.sh [<system>] [--keep]
 #
-# The suite has two parts.
+# The suite has two parts, which every run executes.
 #
-# 1. The tests of a system, which are the four cases below. In the universal
-#    framework the mock system stands for a real one, with stubs of every
-#    tool. A real system replaces the mock. Its cases are true tests, inside
-#    the virtual machine of that system, with the values of that system.
-# 2. The tests of the universal part, in tests/install/framework_cases.sh.
-#    They hold no detail of a real system, so they always use the mock.
+# 1. The tests of the universal part, in tests/install/framework_cases.sh.
+#    They hold no detail of a real system, so they use the mock harness on
+#    every host.
+# 2. The tests of a system, which are the four cases at the end of this file.
+#    In the universal framework the mock system stands for a real one, with
+#    stubs of every tool. A real system replaces the mock. Its cases are true
+#    tests, inside the virtual machine of that system, with the values of
+#    that system.
 #
-# Without an argument the system is the one of this host, when the file
-# tests/install/systems/<system>.sh exists for it. The true tests of the host
-# system then replace the mock tests of part 1. Otherwise the system is mock.
-# The argument mock selects the mock system on any host. The file
+# The files of the mock system and of the real systems exist side by side in
+# tests/install/systems. Without an argument the system of part 2 is the one
+# of this host, when its file exists. Otherwise it is mock. An argument
+# selects any system, mock included. The file
 # tests/install/systems/template.sh states the content of the file of a
 # system. The option --keep leaves the virtual machine of a real system in
 # place at the end.
@@ -80,10 +82,15 @@ expect_each() {
   IFS=$old_ifs
 }
 
+# ---------------------------------------------------------------- the tests of the universal part
+
+. "$TESTS/mock_harness.sh"
+. "$TESTS/framework_cases.sh"
+
+# ---------------------------------------------------------------- the tests of a system
+
 # shellcheck disable=SC1090
 . "$TESTS/systems/$SYSTEM.sh"
-
-# ---------------------------------------------------------------- the cases of every system
 
 sys_new "a new system lacks tools"
 sys_run "" --check
@@ -119,10 +126,6 @@ if [ "$FAILURES" -eq 0 ]; then
 fi
 
 sys_end
-
-# ---------------------------------------------------------------- the cases of the framework
-
-if command -v sys_framework_cases > /dev/null 2>&1; then sys_framework_cases; fi
 
 if [ "$FAILURES" -eq 0 ]; then
   echo "install tests on the system '$SYSTEM': $CASES cases passed"
