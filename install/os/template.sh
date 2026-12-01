@@ -46,3 +46,11 @@ os_install() {
 os_diagnose() {
   :
 }
+
+# Prints the image of the virtual machine of this system, for the provider $1,
+# for instance lima. The option --vm of install.sh passes the image to the
+# function vm_create of the provider. The function prints nothing for a
+# provider that this system does not know.
+os_vm_image() {
+  echo ""
+}

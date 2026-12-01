@@ -10,7 +10,7 @@ set -u
 TESTS=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TESTS/../.." && pwd)
 ALL="git elan cc libcurl python3 openssl"
-UTILITIES="sh cat grep sed head tail sort tr mkdir rm chmod mktemp uname tee dirname"
+UTILITIES="sh cat grep sed head tail sort tr mkdir rm chmod mktemp uname tee dirname tar cp"
 
 BASE=$(mktemp -d "${TMPDIR:-/tmp}/install-tests.XXXXXX") || exit 1
 trap 'rm -rf "$BASE"' EXIT
@@ -36,6 +36,7 @@ run() {
   # shellcheck disable=SC2086
   printf '%s' "$INPUT" | env -i PATH="$MOCK_BIN:$UTILS" HOME="$W/home" TMPDIR="$W/tmp" \
     INSTALL_OS="$OS_NAME" INSTALL_OS_DIR="$OS_SCRIPTS" MOCK_TESTS="$TESTS" \
+    INSTALL_VM=mock INSTALL_VM_DIR="$TESTS/vm" \
     MOCK_BIN="$MOCK_BIN" MOCK_STATE="$MOCK_STATE" "$@" \
     sh "$ROOT/install.sh" $ARGS > "$W/out" 2>&1
   CODE=$?
@@ -50,6 +51,8 @@ fail() {
 expect_code() { [ "$CODE" -eq "$1" ] || fail "the exit code is $CODE, not $1"; }
 expect_out() { grep -q -e "$1" "$W/out" || fail "the output lacks '$1'"; }
 expect_no_out() { ! grep -q -e "$1" "$W/out" || fail "the output holds '$1'"; }
+expect_line() { grep -q -x -e "$2" "$MOCK_STATE/$1" 2> /dev/null || fail "the file $1 lacks the line '$2'"; }
+expect_no_line() { ! grep -q -e "$2" "$MOCK_STATE/$1" 2> /dev/null || fail "the file $1 holds '$2'"; }
 expect_calls() { [ "$(cat "$MOCK_STATE/$1" 2> /dev/null | tr '\n' ',')" = "$2" ] \
   || fail "the calls of $1 are '$(cat "$MOCK_STATE/$1" 2> /dev/null | tr '\n' ',')', not '$2'"; }
 
@@ -203,6 +206,111 @@ ARGS=--frobnicate
 run
 expect_code 64
 expect_calls lake.calls ""
+
+begin "the option --os selects the system" "$ALL"
+OS_NAME=nosuchsystem
+ARGS="--os mock_checkonly --check"
+run
+expect_code 1
+expect_out "Environment of the system 'mock_checkonly'"
+
+# The cases of the option --vm, with the mock provider of tests/install/vm.
+VM=adversarial-install-mock
+
+begin "a virtual machine runs the script" "$ALL"
+ARGS=--vm
+run
+expect_code 0
+expect_out "image    image-of-the-mock-system"
+expect_out "The package is built and its tests pass"
+expect_out "ended with the exit code 0"
+expect_line vm.calls "create $VM image-of-the-mock-system"
+expect_line vm.calls "put $VM adversarial-source.tar"
+expect_line vm.calls "run $VM cd adversarial && sh install.sh"
+expect_no_line vm.calls "delete"
+expect_calls lake.calls "$LAKE_OK"
+[ -f "$MOCK_STATE/vm/$VM/adversarial/install.sh" ] || fail "the virtual machine lacks the source"
+[ ! -e "$MOCK_STATE/vm/$VM/adversarial/.lake" ] || fail "the virtual machine holds the directory .lake"
+
+begin "a virtual machine, deleted at the end" "$ALL"
+ARGS="--vm --vm-delete"
+run
+expect_code 0
+expect_line vm.calls "delete $VM"
+expect_out "is deleted"
+
+begin "a virtual machine with missing tools, answer yes" "git cc"
+ARGS=--vm
+INPUT="y
+"
+run
+expect_code 0
+expect_out "Install these tools now"
+expect_calls install.calls "os_install elan,os_install libcurl,os_install python3,os_install openssl,"
+
+begin "a virtual machine passes the options --check and --yes on" "git"
+ARGS="--vm --check --yes"
+run
+expect_code 1
+expect_line vm.calls "run $VM cd adversarial && sh install.sh --check --yes"
+expect_calls lake.calls ""
+
+begin "a virtual machine returns the exit code of a failed build" "$ALL"
+ARGS=--vm
+run MOCK_BUILD=curl
+expect_code 3
+expect_out "Build report"
+expect_out "ended with the exit code 3"
+
+begin "an existing virtual machine, reused" "$ALL"
+ARGS=--vm
+run
+ARGS="--vm --vm-reuse"
+run
+expect_code 0
+expect_out "The virtual machine exists, so this run uses it"
+[ "$(grep -c '^create ' "$MOCK_STATE/vm.calls")" -eq 1 ] || fail "the provider created the machine again"
+
+begin "the option --vm-reuse without a machine creates one" "$ALL"
+ARGS="--vm --vm-reuse"
+run
+expect_code 0
+expect_line vm.calls "create $VM image-of-the-mock-system"
+
+begin "a provider that is not ready" "$ALL"
+ARGS=--vm
+run MOCK_VM_UNAVAILABLE=1
+expect_code 1
+expect_out "The provider 'mock' is not ready. The mock provider is switched off"
+expect_no_line vm.calls "create"
+expect_calls lake.calls ""
+
+begin "a provider that fails to create the machine" "$ALL"
+ARGS=--vm
+run MOCK_VM_CREATE_FAIL=1
+expect_code 1
+expect_out "could not create the virtual machine"
+expect_calls lake.calls ""
+
+begin "an unknown provider" "$ALL"
+ARGS=--vm
+run INSTALL_VM=nosuchprovider
+expect_code 1
+expect_out "No provider of virtual machines has the name 'nosuchprovider'"
+
+begin "a system whose subscript states no virtual machine" "$ALL"
+OS_NAME=mock_checkonly
+ARGS=--vm
+run
+expect_code 1
+expect_out "has no subscript that states a virtual machine"
+
+begin "a system whose subscript knows another provider only" "$ALL"
+ARGS=--vm
+mkdir -p "$W/vm"; cp "$TESTS/vm/mock.sh" "$W/vm/other.sh"
+run INSTALL_VM=other INSTALL_VM_DIR="$W/vm"
+expect_code 1
+expect_out "states no image for the provider 'other'"
 
 # The cases of the subscripts of the real systems. A file cases_<name>.sh sets
 # OS_NAME to its system and OS_SCRIPTS to "$ROOT/install/os" after each begin.

@@ -41,3 +41,9 @@ os_diagnose() {
     diagnosis "The mock system refused the build." "Select another behaviour of the mock system."
   fi
 }
+
+os_vm_image() {
+  case $1 in
+    mock) echo "image-of-the-mock-system" ;;
+  esac
+}

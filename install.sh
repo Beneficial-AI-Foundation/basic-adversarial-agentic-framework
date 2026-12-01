@@ -13,15 +13,23 @@
 # The subscript of an operating system is the file install/os/<name>.sh. The
 # file install/os/template.sh states the functions that a subscript defines.
 #
-# Usage: sh install.sh [--check] [--yes] [--help]
+# With the option --vm the script runs itself inside a virtual machine of the
+# system, so that the host stays unchanged. The subscript of the system states
+# the image of its machine. A provider of virtual machines is the file
+# install/vm/<name>.sh, whose functions install/vm/template.sh states.
 #
-# Exit codes: 0 success, 1 the environment is not ready, 2 cancelled,
-# 3 the build failed, 4 the tests failed, 64 wrong usage.
+# Usage: sh install.sh [--check] [--yes] [--os <name>]
+#                      [--vm] [--vm-reuse] [--vm-delete] [--help]
+#
+# Exit codes: 0 success, 1 the environment or the virtual machine is not
+# ready, 2 cancelled, 3 the build failed, 4 the tests failed, 64 wrong usage.
 
 set -u
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 OS_DIR=${INSTALL_OS_DIR:-$ROOT/install/os}
+VM_DIR=${INSTALL_VM_DIR:-$ROOT/install/vm}
+VM_PROVIDER=${INSTALL_VM:-lima}
 BUILD_TARGETS="prove scenarios"
 
 # The requirements that hold on every operating system.
@@ -33,28 +41,45 @@ LIBCURL_MIN_VERNUM=075500
 
 CHECK_ONLY=0
 ASSUME_YES=0
+USE_VM=0
+VM_REUSE=0
+VM_DELETE=0
+OS_OPTION=
 
 usage() {
   cat <<EOF
-Usage: sh install.sh [--check] [--yes] [--help]
+Usage: sh install.sh [--check] [--yes] [--os <name>]
+                     [--vm] [--vm-reuse] [--vm-delete] [--help]
 
-  --check   Check the environment and stop. The exit code is 0 when the
-            environment is ready.
-  --yes     Install the missing tools without a question.
-  --help    Print this text.
+  --check       Check the environment and stop. The exit code is 0 when the
+                environment is ready.
+  --yes         Install the missing tools without a question.
+  --os <name>   Select the system, for instance macos. Without the option the
+                script detects the system.
+  --vm          Run the script inside a new virtual machine of the system.
+                The host stays unchanged. The variable INSTALL_VM selects
+                the provider, which is lima by default.
+  --vm-reuse    With --vm, use the existing virtual machine when one exists.
+  --vm-delete   With --vm, delete the virtual machine at the end.
+  --help        Print this text.
 
 Without an option the script checks the environment, offers to install the
 missing tools, builds the package and runs the tests.
 EOF
 }
 
-for arg in "$@"; do
-  case $arg in
+while [ $# -gt 0 ]; do
+  case $1 in
     --check) CHECK_ONLY=1 ;;
     --yes) ASSUME_YES=1 ;;
+    --vm) USE_VM=1 ;;
+    --vm-reuse) VM_REUSE=1 ;;
+    --vm-delete) VM_DELETE=1 ;;
+    --os) [ $# -ge 2 ] || { usage >&2; exit 64; }; OS_OPTION=$2; shift ;;
     --help|-h) usage; exit 0 ;;
     *) usage >&2; exit 64 ;;
   esac
+  shift
 done
 
 # ---------------------------------------------------------------- output
@@ -76,6 +101,7 @@ has_function() { command -v "$1" > /dev/null 2>&1; }
 # ---------------------------------------------------------------- system
 
 detect_os() {
+  if [ -n "$OS_OPTION" ]; then printf '%s\n' "$OS_OPTION"; return; fi
   if [ -n "${INSTALL_OS:-}" ]; then printf '%s\n' "$INSTALL_OS"; return; fi
   case $(uname -s) in
     Darwin) echo macos ;;
@@ -325,7 +351,91 @@ test_report() {
   note "Full log $log"
 }
 
+# ---------------------------------------------------------------- virtual machine
+
+vm_failure() {
+  printf '\n'
+  note "$1"
+  exit 1
+}
+
+# Writes the source of the package to the archive $1. Inside a git repository
+# the archive holds the tracked files and the new files that git does not
+# ignore. Elsewhere it holds every file outside .lake and .git.
+archive_source() {
+  list=$1.list
+  if [ "$(git -C "$ROOT" rev-parse --is-inside-work-tree 2> /dev/null)" = true ]; then
+    (cd "$ROOT" && git ls-files -co --exclude-standard) | while IFS= read -r f; do
+      [ -e "$ROOT/$f" ] && printf '%s\n' "$f"
+    done > "$list"
+    tar -cf "$1" -C "$ROOT" -T "$list"
+  else
+    tar -cf "$1" -C "$ROOT" --exclude ./.lake --exclude ./.git .
+  fi
+}
+
+# Runs this script inside a virtual machine of the system, then exits with
+# the exit code of that run.
+run_in_vm() {
+  case $VM_PROVIDER in
+    *[!a-z0-9_]*|'') echo "install.sh: the provider name '$VM_PROVIDER' is not valid" >&2; exit 64 ;;
+  esac
+  heading "Virtual machine of the system '$OS'"
+  [ -f "$VM_DIR/$VM_PROVIDER.sh" ] \
+    || vm_failure "No provider of virtual machines has the name '$VM_PROVIDER'."
+  # shellcheck disable=SC1090
+  . "$VM_DIR/$VM_PROVIDER.sh"
+  has_function os_vm_image \
+    || vm_failure "The system '$OS' has no subscript that states a virtual machine."
+  image=$(os_vm_image "$VM_PROVIDER")
+  [ -n "$image" ] \
+    || vm_failure "The subscript of '$OS' states no image for the provider '$VM_PROVIDER'."
+  reason=$(vm_provider_check) || vm_failure "The provider '$VM_PROVIDER' is not ready. $reason"
+
+  name=adversarial-install-$(printf '%s' "$OS" | tr '_' '-')
+  note "provider $VM_PROVIDER"
+  note "image    $image"
+  note "name     $name"
+
+  if [ "$VM_REUSE" -eq 1 ] && vm_exists "$name"; then
+    note "The virtual machine exists, so this run uses it."
+  else
+    note "Creating the virtual machine. The host shares no directory with it."
+    vm_create "$name" "$image" || vm_failure "The provider could not create the virtual machine."
+  fi
+
+  TMP_BASE=${TMPDIR:-/tmp}
+  work=$(mktemp -d "${TMP_BASE%/}/adversarial-vm.XXXXXX") || exit 1
+  archive_source "$work/source.tar" || vm_failure "The archive of the source failed."
+  vm_put "$name" "$work/source.tar" "adversarial-source.tar" \
+    || vm_failure "The copy of the source into the virtual machine failed."
+  rm -rf "$work"
+  vm_run "$name" "rm -rf adversarial && mkdir adversarial && tar -xf adversarial-source.tar -C adversarial" \
+    || vm_failure "The virtual machine could not unpack the source."
+
+  inner=
+  [ "$CHECK_ONLY" -eq 1 ] && inner="$inner --check"
+  [ "$ASSUME_YES" -eq 1 ] && inner="$inner --yes"
+  heading "Run inside the virtual machine"
+  vm_run "$name" "cd adversarial && sh install.sh$inner"
+  code=$?
+
+  heading "Virtual machine after the run"
+  note "The run inside the virtual machine ended with the exit code $code."
+  if [ "$VM_DELETE" -eq 1 ]; then
+    vm_delete "$name"
+    note "The virtual machine '$name' is deleted."
+  else
+    vm_describe "$name" | sed 's/^/  /'
+  fi
+  exit "$code"
+}
+
 # ---------------------------------------------------------------- main
+
+if [ "$USE_VM" -eq 1 ]; then
+  run_in_vm
+fi
 
 add_elan_to_path
 
