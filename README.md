@@ -73,9 +73,9 @@ The script has four phases.
 
 The requirements are the same on every operating system. The installation of
 a tool differs, so each system has a subscript `install/os/<name>.sh`. The
-file `install/os/template.sh` states the functions of a subscript. No
-subscript of a real system exists yet. On such a system the script checks,
-builds and tests, but it installs nothing.
+file `install/os/template.sh` states the functions of a subscript. A system
+with a subscript has notes in `install/os/<name>.md`. On a system without a
+subscript the script checks, builds and tests, but it installs nothing.
 
 The tests of the script have two parts, which every run executes.
 
@@ -85,12 +85,12 @@ The tests of the script have two parts, which every run executes.
 2. The tests of a system are five cases. A new system lacks tools. A
    cancelled run installs nothing. The script installs, builds and tests. A
    second run asks nothing. The removal takes away what the script
-   installed. In the universal framework a mock system stands
-   for a real one, with stubs of every tool. A real system replaces the
-   mock. Its five cases are true tests, inside the virtual machine of that
-   system. The file `tests/install/systems/<name>.sh` states the values of
-   the system, which are the requirements that a new system lacks and the
-   plans of its subscript.
+   installed. In the universal framework a mock system stands for a real
+   one, with stubs of every tool. A real system replaces the mock. Its five
+   cases are true tests, inside the virtual machine of that system. The file
+   `tests/install/systems/<name>.sh` states the values of the system, which
+   are the requirements that a new system lacks and the plans of its
+   subscript.
 
 The option `--uninstall` of `install.sh` removes the tools that the script
 installed, and no tool that existed before. The file `~/.adversarial-install`
