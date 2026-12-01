@@ -144,12 +144,27 @@ memory, a disk of 60 GiB and no mount. The variables `LIMA_CPUS`,
 | 3 | The build failed |
 | 4 | The tests failed |
 
-A run with real agents needs one of the two Claude backends.
+### After the installation
+
+The install script and `lake test` test the infrastructure only. Their six
+scenarios use the simulated assistants of `tests/mock_server.py`, so they
+need no AI. The scenario `book` checks that the 17 accepted Lean files of
+`book/results` still pass the Lean check. It does not produce those files.
+
+The formalization of a claim needs real Claude agents. This holds for a new
+issue, for the example issues and for a new run on the claims of the book,
+with `lake exe prove`. The user configures one of the two Claude backends
+before such a run.
 
 | Backend | Requirement |
 | --- | --- |
 | `ffi` | An Anthropic API key in the secret store. On macOS the command `security add-generic-password -a "$USER" -s lean-aibackend-anthropic-api-key -w` stores it. |
 | `cli` | The `claude` CLI, already logged in |
+
+No script of this package configures a backend. The install script neither
+stores a key nor installs the `claude` CLI. The executable `prove` checks the
+`ffi` backend at its start. Without a key it stops before the first issue
+and prints the Keychain command above.
 
 ## Quick start
 
