@@ -17,6 +17,12 @@ fetches `lean-aibackend`.
 | `python3` with the `ssl` module, and `openssl` | Run the scenarios |
 | `git` | Fetches `lean-aibackend` |
 
+The installation itself has prerequisites, such as a package manager and a
+network connection. The script checks them before the first installation,
+and it installs nothing when one is unmet. The [README](../README.md) lists
+every dependency, and the file `install/os/<name>.md` of a system states its
+prerequisites.
+
 The command `curl-config --version` prints the version of libcurl. On macOS
 the Command Line Tools for Xcode provide every tool but `elan`.
 
@@ -103,31 +109,35 @@ processors, 8 GiB of memory, a disk of 60 GiB and no mount. The variables
 
 ## Tests of the script
 
-The tests of the script have two parts, which every run executes.
+Every system runs the same cases, with its own bindings. The command
+`sh tests/install/run.sh <name>` runs them for the system `<name>`.
 
-1. The tests of the universal part are 45 cases. They hold no detail of a
-   real system, so they use mocks on every host, with a tool, an
-   installation, a build or a provider that fails on request.
-2. The tests of a system are five cases. A new system lacks tools. A
-   cancelled run installs nothing. The script installs, builds and tests. A
-   second run asks nothing. The removal takes away what the script
-   installed. In the universal framework a mock system stands for a real
-   one, with stubs of every tool. A real system replaces the mock. Its five
-   cases are true tests, inside the virtual machine of that system. The file
-   `tests/install/systems/<name>.sh` states the values of the system, which
-   are the requirements that a new system lacks and the plans of its OS
-   dependent installation script.
+The cases are the 45 cases of `tests/install/framework_cases.sh` and five
+tests of a system. A case holds no detail of a system. It names a state of
+the system, the faults of a run and the expected facts.
+
+1. The system `mock` binds a case to stubs of every tool. Its run tests the
+   universal part of `install.sh` on any host, in no virtual machine. It
+   installs nothing and builds nothing.
+2. A real system binds the same case to real tasks inside its virtual
+   machine, and no mock runs there. A state is a real state of the machine,
+   and a fault is a real fault. The file
+   `tests/install/systems/<name>_guest.sh` holds these tasks, and the file
+   `tests/install/systems/<name>.sh` holds the values of the system. A case
+   without a real task on a system counts as not applicable, with its
+   reason.
+
+The variable `CASES_ONLY` holds a regular expression that selects cases by
+their name.
 
 After the tests of a real system the script removes its tools from the
 virtual machine, then shuts the machine down, so the next test starts from a
 system without them. The option `--keep` of `run.sh` leaves the machine
 running. The option `--vm-reset` of `install.sh` does the same after one run.
 
-The mock system and the real systems exist side by side. The command
-`sh tests/install/run.sh` runs part 1, then part 2 for the system of the
-host, when the file of that system exists. The command
-`sh tests/install/run.sh mock` runs part 2 with the mock system on any host.
-Its 50 cases install nothing and build nothing.
+The mock system and the real systems exist side by side. Without an
+argument, `sh tests/install/run.sh` selects the system of the host, when the
+file of that system exists. Otherwise it selects the mock system.
 
 A real system keeps its own files, so that the branches of the systems merge
 without a conflict. They are the OS dependent installation script

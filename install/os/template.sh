@@ -34,6 +34,15 @@ os_install_plan() {
   echo "the template installs nothing"
 }
 
+# Checks what the installation of the requirements in the arguments needs
+# itself, such as a package manager, the rights of an administrator or a
+# network connection. The function prints one line per unmet prerequisite.
+# The script install.sh calls it before the question about the installation,
+# and it installs nothing when the function prints a line.
+os_install_prerequisites() {
+  :
+}
+
 # Installs the requirement $1, which is universal or of this system. With the
 # option --vm on this host, $1 is also the name of the provider of virtual
 # machines, for instance lima. The

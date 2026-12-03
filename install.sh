@@ -6,7 +6,8 @@
 #      The OS dependent installation script of the operating system may add
 #      requirements of its own.
 #   2. With unmet requirements, it shows the plan of the OS dependent
-#      installation script and asks whether to install the tools or to cancel.
+#      installation script. It checks the prerequisites of the installation
+#      itself, then asks whether to install the tools or to cancel.
 #   3. It builds the package. A failed build ends with a report that holds a
 #      diagnosis and a course of action.
 #   4. After a successful build it runs the tests.
@@ -272,6 +273,20 @@ install_missing() {
     printf '  %s%s%s\n' "$BOLD" "$(requirement_title "$id")" "$RESET"
     note "    plan: $(install_plan "$id")"
   done
+  # The installation has prerequisites of its own, such as a package manager
+  # or a network connection. The script checks them before any installation.
+  if has_function os_install_prerequisites; then
+    # shellcheck disable=SC2086
+    unmet=$(os_install_prerequisites $MISSING)
+    if [ -n "$unmet" ]; then
+      heading "Prerequisites of the installation"
+      printf '%s\n' "$unmet" | while IFS= read -r line; do missing "$line"; done
+      printf '\n'
+      note "The installation needs the items above, and this script does not install them."
+      note "The script installed nothing. Provide the items, then run this script again."
+      exit 1
+    fi
+  fi
   if [ "$CHECK_ONLY" -eq 1 ]; then exit 1; fi
   if ! confirm_installation; then
     printf '\n'
@@ -446,15 +461,17 @@ vm_failure() {
 # Writes the source of the package to the archive $1. Inside a git repository
 # the archive holds the tracked files and the new files that git does not
 # ignore. Elsewhere it holds every file outside .lake and .git.
+# The archive holds no extended attribute, since the tar of another system
+# reports each one as an unknown keyword.
 archive_source() {
   list=$1.list
   if [ "$(git -C "$ROOT" rev-parse --is-inside-work-tree 2> /dev/null)" = true ]; then
     (cd "$ROOT" && git ls-files -co --exclude-standard) | while IFS= read -r f; do
       [ -e "$ROOT/$f" ] && printf '%s\n' "$f"
     done > "$list"
-    tar -cf "$1" -C "$ROOT" -T "$list"
+    tar --no-xattrs -cf "$1" -C "$ROOT" -T "$list"
   else
-    tar -cf "$1" -C "$ROOT" --exclude ./.lake --exclude ./.git .
+    tar --no-xattrs -cf "$1" -C "$ROOT" --exclude ./.lake --exclude ./.git .
   fi
 }
 
@@ -522,19 +539,25 @@ run_in_vm() {
 
   if [ "$VM_REUSE" -eq 1 ] && vm_exists "$name"; then
     note "The virtual machine exists, so this run uses it."
-    vm_start "$name" || vm_failure "The provider could not start the virtual machine."
+    vm_start "$name" < /dev/null || vm_failure "The provider could not start the virtual machine."
   else
     note "Creating the virtual machine. The host shares no directory with it."
-    vm_create "$name" "$image" || vm_failure "The provider could not create the virtual machine."
+    vm_create "$name" "$image" < /dev/null || vm_failure "The provider could not create the virtual machine."
   fi
 
+  # The standard input holds the answers of the user for the run inside the
+  # machine. The calls of the provider before that run must not read it.
   TMP_BASE=${TMPDIR:-/tmp}
   work=$(mktemp -d "${TMP_BASE%/}/adversarial-vm.XXXXXX") || exit 1
   archive_source "$work/source.tar" || vm_failure "The archive of the source failed."
-  vm_put "$name" "$work/source.tar" "adversarial-source.tar" \
+  # The machine may hold the archive of an earlier run. A copy tool that
+  # compares the size and the time of a file, such as rsync, keeps an old
+  # archive of the same size and of the same second. Hence the removal.
+  vm_run "$name" "rm -f adversarial-source.tar" < /dev/null > /dev/null 2>&1
+  vm_put "$name" "$work/source.tar" "adversarial-source.tar" < /dev/null \
     || vm_failure "The copy of the source into the virtual machine failed."
   rm -rf "$work"
-  vm_run "$name" "rm -rf adversarial && mkdir adversarial && tar -xf adversarial-source.tar -C adversarial" \
+  vm_run "$name" "rm -rf adversarial && mkdir adversarial && tar -xf adversarial-source.tar -C adversarial" < /dev/null \
     || vm_failure "The virtual machine could not unpack the source."
 
   inner=" --os $OS"
@@ -557,6 +580,8 @@ run_in_vm() {
     else
       note "The removal inside the virtual machine '$name' is not complete."
     fi
+    # The copy of the source and its build leave the machine as well.
+    vm_run "$name" "rm -rf adversarial adversarial-source.tar" > /dev/null 2>&1
     if vm_stop "$name"; then
       note "The virtual machine '$name' is shut down."
     else

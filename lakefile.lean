@@ -10,13 +10,28 @@ require aibackend from git
 
 /-- The link arguments of libcurl. Lake passes the static C shim of
 `aibackend` on to this package, but not its link arguments, so this file
-repeats them. Lean's bundled linker does not search the macOS SDK. -/
-def curlLinkArgs : Array String :=
+states them. Lean's bundled linker searches the directories of its own
+toolchain alone.
+
+On macOS the SDK holds the library, so the arguments name the directory of
+the SDK. On Linux they name the file that `cc -print-file-name=libcurl.so`
+reports. A `-L` with a directory of the distribution would also resolve `-lc`
+to the glibc of the distribution, in place of the glibc that Lean ships. The
+definition follows pull request 9 of `lean-aibackend`. The test of the system
+is inside `run_io`, so that no branch starts a command that the system
+lacks. -/
+def curlLinkArgs : Array String := run_io do
   if Platform.isOSX then
-    #["-L", run_io do
-      let out ← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }
-      return out.stdout.trimAscii.toString ++ "/usr/lib", "-lcurl"]
-  else #["-lcurl"]
+    let out ← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }
+    return #["-L", out.stdout.trimAscii.toString ++ "/usr/lib", "-lcurl"]
+  else if Platform.isWindows then
+    return #["-lcurl"]
+  else
+    let out ← IO.Process.output {
+      cmd := "sh"
+      args := #["-c", "command -v cc > /dev/null 2>&1 && cc -print-file-name=libcurl.so"] }
+    let path := System.FilePath.mk out.stdout.trimAscii.toString
+    if path.isAbsolute then return #[path.toString] else return #["-lcurl"]
 
 lean_lib Adversarial
 

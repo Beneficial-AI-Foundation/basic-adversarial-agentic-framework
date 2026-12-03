@@ -3,25 +3,31 @@
 #
 # Usage: sh tests/install/run.sh [<system>] [--keep]
 #
-# The suite has two parts, which every run executes.
+# Every system runs the same cases, with its own bindings.
 #
-# 1. The tests of the universal part, in tests/install/framework_cases.sh.
-#    They hold no detail of a real system, so they use the mock harness on
-#    every host.
-# 2. The tests of a system, which are the five cases at the end of this file.
-#    In the universal framework the mock system stands for a real one, with
-#    stubs of every tool. A real system replaces the mock. Its cases are true
-#    tests, inside the virtual machine of that system, with the values of
-#    that system.
+# 1. The cases of tests/install/framework_cases.sh hold no detail of a
+#    system. Each one names a state, the faults of a run and the expected
+#    facts.
+# 2. The five tests of a system at the end of this file use the values of
+#    the system.
+#
+# The system mock binds the cases to stubs of every tool, so its run tests
+# the universal part of install.sh on any host, in no virtual machine. A real
+# system, such as macos or linux, binds the same cases to real tasks inside
+# its virtual machine. No mock runs there. A case without a real task on a
+# system counts as not applicable, with its reason.
 #
 # The files of the mock system and of the real systems exist side by side in
-# tests/install/systems. Without an argument the system of part 2 is the one
-# of this host, when its file exists. Otherwise it is mock. An argument
-# selects any system, mock included. The file
-# tests/install/systems/template.sh states the content of the file of a
-# system. After the tests of a real system the script removes the tools that
-# it installed in the virtual machine, then shuts the machine down. The
-# option --keep leaves the machine running, as the tests left it.
+# tests/install/systems. Without an argument the system is the one of this
+# host, when its file exists. Otherwise it is mock. An argument selects any
+# system, mock included. The file tests/install/systems/template.sh states
+# the content of the file of a system. After the tests of a real system the
+# script removes the tools that it installed in the virtual machine, then
+# shuts the machine down. The option --keep leaves the machine running, as
+# the tests left it.
+#
+# The variable CASES_ONLY holds a regular expression. With it, only the cases
+# whose name matches run, and the five tests of a system do not run.
 
 set -u
 
@@ -58,13 +64,42 @@ BASE=$(mktemp -d "${TMP_BASE%/}/install-tests.XXXXXX") || exit 1
 trap 'if [ "$FAILURES" -eq 0 ]; then rm -rf "$BASE"; fi' EXIT
 
 FAILURES=0
+FAILED_CASES=0
+LAST_FAILED=
 CASES=0
+NOT_APPLICABLE=0
 OUT=/dev/null
 
 fail() {
   FAILURES=$((FAILURES + 1))
+  if [ "$LAST_FAILED" != "$CASES" ]; then
+    FAILED_CASES=$((FAILED_CASES + 1))
+    LAST_FAILED=$CASES
+  fi
   echo "FAIL $CASE: $1"
   sed 's/^/     | /' "$OUT"
+}
+
+# Starts the case $1 in the state $2. The arguments after them are the
+# features that the case needs. The function returns 1 for a case that does
+# not run. Such a case is outside the selection of CASES_ONLY, or the system
+# lacks one of its features.
+begin() {
+  CASE=$1
+  if [ -n "${CASES_ONLY:-}" ] && ! printf '%s\n' "$CASE" | grep -q -E -e "$CASES_ONLY"; then
+    return 1
+  fi
+  CASES=$((CASES + 1))
+  begin_name=$1; begin_state=$2; shift 2
+  for feature in "$@"; do
+    if reason=$(sys_lacks "$feature"); then
+      NOT_APPLICABLE=$((NOT_APPLICABLE + 1))
+      echo "n/a   $CASE"
+      echo "      $reason"
+      return 1
+    fi
+  done
+  harness_begin "$begin_name" "$begin_state"
 }
 
 expect_code() { [ "$CODE" -eq "$1" ] || fail "the exit code is $CODE, not $1"; }
@@ -83,15 +118,24 @@ expect_each() {
   IFS=$old_ifs
 }
 
-# ---------------------------------------------------------------- the tests of the universal part
-
-. "$TESTS/mock_harness.sh"
-. "$TESTS/framework_cases.sh"
-
-# ---------------------------------------------------------------- the tests of a system
+# ---------------------------------------------------------------- the cases
 
 # shellcheck disable=SC1090
 . "$TESTS/systems/$SYSTEM.sh"
+# shellcheck disable=SC1090
+. "$TESTS/$SYS_HARNESS"
+. "$TESTS/framework_cases.sh"
+harness_end
+
+# ---------------------------------------------------------------- the tests of a system
+
+if [ -n "${CASES_ONLY:-}" ]; then
+  if [ "$KEEP" -eq 0 ]; then sys_end; fi
+  echo "install tests on the system '$SYSTEM': $((CASES - NOT_APPLICABLE - FAILED_CASES)) passed, $NOT_APPLICABLE not applicable, $FAILED_CASES failed, of the selected cases. Logs in $BASE"
+  trap - EXIT
+  [ "$FAILED_CASES" -eq 0 ] || exit 1
+  exit 0
+fi
 
 sys_new "a new system lacks tools"
 sys_run "" --check
@@ -137,9 +181,10 @@ fi
 
 sys_end
 
+PASSED=$((CASES - NOT_APPLICABLE - FAILED_CASES))
 if [ "$FAILURES" -eq 0 ]; then
-  echo "install tests on the system '$SYSTEM': $CASES cases passed"
+  echo "install tests on the system '$SYSTEM': $CASES cases, $PASSED passed, $NOT_APPLICABLE not applicable"
 else
-  echo "install tests on the system '$SYSTEM': $FAILURES failed checks in $CASES cases, logs in $BASE"
+  echo "install tests on the system '$SYSTEM': $CASES cases, $PASSED passed, $NOT_APPLICABLE not applicable, $FAILED_CASES failed, logs in $BASE"
   exit 1
 fi

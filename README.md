@@ -16,16 +16,14 @@ The package builds on [lean-aibackend](https://github.com/Beneficial-AI-Foundati
 which provides the Claude API client, the Claude CLI backend, the key handling
 and the TLS checks.
 
-**Platforms.** The package works on macOS. Linux and Windows are work in
-progress, since the build of `lean-aibackend` fails on Linux at the link step
-today, and Windows has no default key helper there.
+**Platforms.** The install script has an OS dependent installation script per
+system. The file `install/os/<name>.md` of a system records the versions on
+which its tests ran. Windows has no such script yet.
 
 The repository is `basic-adversarial-agentic-framework`, the Lake package is
 `adversarial`, and the library to import is `Adversarial`.
 
 ## Installation
-
-**The package works on macOS only.** Linux and Windows are work in progress.
 
 ```
 git clone https://github.com/Beneficial-AI-Foundation/basic-adversarial-agentic-framework.git
@@ -33,13 +31,60 @@ cd basic-adversarial-agentic-framework
 sh install.sh
 ```
 
-The script checks the tools that the package needs. It offers to install the
-missing ones, then builds the package and runs its tests. The tests use
+The script checks every dependency of the two tables below before it
+installs or builds anything. It offers to install the missing tools of the
+first table, then builds the package and runs its tests. The tests use
 simulated assistants, so they need no AI.
 
+## Dependencies
+
+**The build and the tests need these tools.** The script checks each one. It
+installs a missing one after a question.
+
+| Dependency | Requirement | Use |
+| --- | --- | --- |
+| `git` | Any version | Lake fetches `lean-aibackend` with it |
+| `elan` | With `lake` and `lean` on the `PATH` | Installs the Lean version of the file `lean-toolchain` |
+| A C compiler | The command `cc` | Builds the C shim of `lean-aibackend` |
+| libcurl | Version 7.85.0 or later, with TLS support, its headers and `curl-config` | The Claude API client of `lean-aibackend` |
+| `python3` | With the `ssl` module | Runs the simulated assistants of the tests |
+| `openssl` | Any version | Creates the certificate of the simulated assistants |
+
+A system may add a requirement of its own, which the file
+`install/os/<name>.md` of the system states.
+
+**The installation itself needs these items.** The script does not install
+them. It checks them before the first installation, and it installs nothing
+when one is unmet.
+
+| Dependency | Use |
+| --- | --- |
+| A POSIX shell, as `sh` | Runs `install.sh` |
+| A network connection to `github.com` and `raw.githubusercontent.com` | The installer of elan, the Lean toolchain and `lean-aibackend` |
+| The package manager of the system and the rights of an administrator | The installation of the missing tools |
+| A download command, `curl` or `wget` | The installer of elan |
+
+The last two rows depend on the system. The file `install/os/<name>.md`
+states them, and the OS dependent installation script checks them. The
+script does not check the first row, since a shell already runs it. It
+checks the network connection through the download of the installer of
+elan, when `elan` is missing.
+
+**Two further dependencies are optional.** The script checks the first one
+with the option `--vm` alone. No script checks the second one.
+
+| Dependency | Use |
+| --- | --- |
+| [Lima](https://lima-vm.io/) | The option `--vm`, which runs the script inside a virtual machine |
+| The `claude` CLI or an Anthropic API key | The formalization of a claim with real Claude agents, as the next section states |
+
+The package itself depends on
+[lean-aibackend](https://github.com/Beneficial-AI-Foundation/lean-aibackend),
+which Lake fetches during the build.
+
 The file [install/README.md](install/README.md) holds the details. They are
-the tools, the options of the script, the removal of the installed tools and
-the tests of the script inside a virtual machine.
+the options of the script, the removal of the installed tools and the tests
+of the script inside a virtual machine.
 
 ## Get started with the book
 
