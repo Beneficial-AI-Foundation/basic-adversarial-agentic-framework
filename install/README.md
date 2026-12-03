@@ -88,7 +88,6 @@ system, so the host stays unchanged.
 ```
 sh install.sh --vm --yes               # a new virtual machine of this system
 sh install.sh --vm --os <name> --yes   # a virtual machine of another system
-sh tests/install/run.sh <name>         # the test of a real system
 ```
 
 The OS dependent installation script of a system states the image of its
@@ -107,7 +106,16 @@ machine before the creation. The provider `lima` creates a machine with 4
 processors, 8 GiB of memory, a disk of 60 GiB and no mount. The variables
 `LIMA_CPUS`, `LIMA_MEMORY` and `LIMA_DISK` change the three sizes.
 
-## Tests of the script
+## Tests of the script, for a developer
+
+A user of the framework does not run these tests. The command
+`sh install.sh` is all that a user needs. The tests serve a developer, who
+checks with them whether a modification affects the installation.
+
+| Run | Purpose |
+| --- | --- |
+| `sh tests/install/run.sh mock` | Tests the general script `install.sh`, with a stub of every tool. It tests no OS dependent installation script |
+| `sh tests/install/run.sh <name>` | Tests the OS dependent installation script of the system `<name>`, inside a virtual machine of that system |
 
 Every system runs the same cases, with its own bindings. The command
 `sh tests/install/run.sh <name>` runs them for the system `<name>`.
@@ -156,4 +164,4 @@ A run with real agents needs a Claude backend, which the README describes. No
 script of this package configures a backend. The install script neither
 stores a key nor installs the `claude` CLI. The executable `prove` checks the
 `ffi` backend at its start. Without a key it stops before the first issue
-and prints the Keychain command of the README.
+and prints the command of the README that stores the key on the system.

@@ -36,6 +36,11 @@ installs or builds anything. It offers to install the missing tools of the
 first table, then builds the package and runs its tests. The tests use
 simulated assistants, so they need no AI.
 
+A user of the framework runs this one command. The directory
+`tests/install` holds tests of the script itself, which a user never runs.
+They serve a developer, who checks with them whether a modification affects
+the installation.
+
 ## Dependencies
 
 **The build and the tests need these tools.** The script checks each one. It
@@ -76,15 +81,15 @@ with the option `--vm` alone. No script checks the second one.
 | Dependency | Use |
 | --- | --- |
 | [Lima](https://lima-vm.io/) | The option `--vm`, which runs the script inside a virtual machine |
-| The `claude` CLI or an Anthropic API key | The formalization of a claim with real Claude agents, as the next section states |
+| The `claude` CLI or an Anthropic API key | The formalization of a claim with real Claude agents, as the next section states. On Linux the key needs the command `secret-tool` |
 
 The package itself depends on
 [lean-aibackend](https://github.com/Beneficial-AI-Foundation/lean-aibackend),
 which Lake fetches during the build.
 
 The file [install/README.md](install/README.md) holds the details. They are
-the options of the script, the removal of the installed tools and the tests
-of the script inside a virtual machine.
+the options of the script, the removal of the installed tools and, for a
+developer, the tests of the script.
 
 ## Get started with the book
 
@@ -105,7 +110,14 @@ two backends.
 | Backend | Requirement |
 | --- | --- |
 | `cli` | The `claude` CLI, already logged in |
-| `ffi` | An Anthropic API key in the secret store. On macOS the command `security add-generic-password -a "$USER" -s lean-aibackend-anthropic-api-key -w` stores it. |
+| `ffi` | An Anthropic API key in the secret store of the system, as the table below states |
+
+| System | Command that stores the key | Source of the command |
+| --- | --- | --- |
+| macOS | `security add-generic-password -a "$USER" -s lean-aibackend-anthropic-api-key -w` | Part of macOS |
+| Linux | `secret-tool store --label='Anthropic API key' service lean-aibackend-anthropic-api-key` | The package `libsecret-tools` on Debian and Ubuntu, with a running Secret Service |
+
+No script of this package installs `libsecret-tools`.
 
 One issue has one formalization. The directory `results` beside a file of
 issues records it, and a run skips an issue whose thread file exists. The

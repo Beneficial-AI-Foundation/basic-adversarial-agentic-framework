@@ -22,6 +22,20 @@ nothing.
 The command `apt-get` runs under `sudo`, with the option `-y` and without
 recommended packages. The user `root` needs no `sudo`.
 
+The requirement on libcurl is the version 7.85.0 or later. The package of
+the distribution decides whether the script can meet it.
+
+| Distribution | libcurl of the distribution | Result |
+| --- | --- | --- |
+| Ubuntu 24.04 | 8.5.0 | The package `libcurl4-openssl-dev` meets the requirement |
+| Ubuntu 22.04 | 7.81.0 | The package does not meet it. The script installs the package, then reports libcurl as unmet, and it does not build |
+
+The two versions come from the README of `lean-aibackend`, as pull request
+9 of that package states it. No run of this script measured them. The
+script installs no libcurl from another source, so Ubuntu 22.04 needs a
+libcurl 7.85.0 or later that the user provides, with its `curl-config` on
+the `PATH`.
+
 ## Prerequisites of the installation
 
 The installation itself needs the items below. The script does not install
@@ -34,6 +48,20 @@ when one is unmet.
 | The command `sudo`, or a run as the user `root` | A missing package |
 | The command `curl` or `wget` | A missing `elan` |
 | A network connection to `raw.githubusercontent.com` | A missing `elan`. The check downloads the installer of elan |
+
+## Key of the `ffi` backend
+
+The `ffi` backend of the executable `prove` is optional. On Linux the
+package `lean-aibackend` reads its key with the command
+`secret-tool lookup service lean-aibackend-anthropic-api-key`. Debian and
+Ubuntu provide `secret-tool` in the package `libsecret-tools`. The command
+needs a running Secret Service, such as GNOME Keyring.
+
+The install script does not install `libsecret-tools`, since the build and
+the tests need no key. The command
+`sudo apt-get install libsecret-tools` installs it. The command
+`secret-tool store --label='Anthropic API key' service lean-aibackend-anthropic-api-key`
+then stores the key.
 
 ## Link arguments
 
@@ -120,11 +148,14 @@ record.
 - No run tested a distribution other than Ubuntu 24.04.5, nor a processor
   other than arm64.
 - No run recorded the versions of libcurl and of `gcc` in the machine.
+- No run tested Ubuntu 22.04, whose libcurl is below the required version.
 - The 15 cases above have no real run on Linux.
 - A new Ubuntu 24.04 holds `git`, `python3` and `openssl`, so no run tested
   their installation or removal.
 - No run tested a distribution without `apt-get`.
 - No run tested an unmet prerequisite of the installation.
+- No run tested the `ffi` backend on Linux, nor `secret-tool` in a machine
+  without a display.
 - No run tested `sudo` with a password. The guest of Lima needs none.
 - No run tested a Linux host with the option `--vm`. The script installs no
   Lima there.

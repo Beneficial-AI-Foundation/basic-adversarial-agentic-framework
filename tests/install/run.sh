@@ -1,6 +1,9 @@
 #!/bin/sh
 # The tests of install.sh, for one system.
 #
+# These tests serve a developer, who checks with them whether a modification
+# affects the installation. A user of the framework runs install.sh alone.
+#
 # Usage: sh tests/install/run.sh [<system>] [--keep]
 #
 # Every system runs the same cases, with its own bindings.

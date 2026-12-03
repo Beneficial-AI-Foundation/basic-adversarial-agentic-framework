@@ -25,9 +25,16 @@ def main (args : List String) : IO UInt32 := do
       return 1
     if backend == "ffi" then
       if let .error e ← (AIBackend.Claude.Api.Client.fromDefault).toBaseIO then
+        -- The key helper of `lean-aibackend` is `security` on macOS and
+        -- `secret-tool` on Linux.
+        let store :=
+          if System.Platform.isOSX then
+            "security add-generic-password -a \"$USER\" -s lean-aibackend-anthropic-api-key -w"
+          else
+            "secret-tool store --label='Anthropic API key' service lean-aibackend-anthropic-api-key"
         IO.eprintln s!"The ffi backend found no Anthropic API key. {e}
 Store the key once with
-  security add-generic-password -a \"$USER\" -s lean-aibackend-anthropic-api-key -w
+  {store}
 or run the logged in claude CLI instead, with the backend cli, as in
   lake exe prove {source} cli"
         return 1
